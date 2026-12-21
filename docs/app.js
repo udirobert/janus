@@ -12,7 +12,7 @@ const fmtMoney = (n) => {
 const fmtMoneyFull = (n) => n == null ? "—" : "$" + n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 const pct = (x) => x == null ? "—" : (x * 100).toFixed(1) + "%";
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const cap = (s) => (s || "").toLowerCase().replace(/(?:^|\s|[\/(])([a-z])/g, (m) => m.toUpperCase());
+const cap = (s) => (s || "").toLowerCase().replace(/(?:^|\s|[\/(-])([a-z])/g, (m) => m.toUpperCase());
 
 const cache = {};
 async function load(name) {
@@ -25,7 +25,7 @@ async function load(name) {
 }
 
 let ADVISORY = {};
-fetch("data/advisory.json").then(r => r.ok ? r.json() : {}).then(j => { ADVISORY = j.items || {}; if (location.hash.includes("vendors")) renderVendors(); }).catch(() => {});
+fetch("data/advisory.json").then(r => r.ok ? r.json() : {}).then(j => { ADVISORY = j.items || {}; if (location.hash.includes("vendors")) renderVendors(); injectOverviewAdvisory(); }).catch(() => {});
 
 /* ---------- router ---------- */
 const views = ["overview", "uncontracted", "vendors", "departments", "awards", "method"];
@@ -45,6 +45,18 @@ function route() {
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
+
+function injectOverviewAdvisory() {
+  if (!ADVISORY._overall) return;
+  if (document.querySelector("#view-overview .advisory")) return;
+  const banner = document.querySelector(".caveat-banner");
+  if (!banner) return;
+  const div = document.createElement("div");
+  div.className = "advisory";
+  div.style.margin = "0 0 22px";
+  div.innerHTML = `<span class="tag">Advisory — model-generated, not evidence</span><p>${esc(ADVISORY._overall)}</p>`;
+  banner.insertAdjacentElement("afterend", div);
+}
 
 /* ---------- overview ---------- */
 async function renderOverview() {
@@ -80,6 +92,7 @@ async function renderOverview() {
       <div class="nums">${fmtMoney(y.total)} · DV ${pct(y.dv_share)}</div></div>`;
   }).join("") + `<p class="srcnote">Blue: payments tied to a contract number. Ochre: direct voucher. Bar width scales to the year's total.</p>`;
 
+  injectOverviewAdvisory();
   document.getElementById("srcnote").innerHTML =
     `Sources: City of Chicago open data — contracts dataset <code>rsxa-ify5</code> (${s.meta.sources.contracts.rows.toLocaleString()} rows) and payments dataset <code>s4vu-giwb</code> (${s.meta.sources.payments.rows.toLocaleString()} rows), retrieved ${esc(s.meta.retrieved_at)}. The join key is the city's own contract number field.`;
 }
