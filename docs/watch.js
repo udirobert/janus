@@ -33,10 +33,13 @@ export function compareSource(reading, snapshotRows, builtAtMs) {
   };
 }
 
-/** Compare a {contracts,payments} reading against stats meta. */
+/**
+ * Compare a {contracts,payments} reading against stats meta.
+ * @returns {Record<keyof typeof datasets, ReturnType<typeof compareSource>>}
+ */
 export function compareReading(reading, meta) {
   const builtAtMs = Date.parse(meta.retrieved_at);
-  const out = {};
+  const out = /** @type {any} */ ({});
   for (const name of Object.keys(datasets)) {
     out[name] = compareSource(reading[name], meta.sources[name].rows, builtAtMs);
   }

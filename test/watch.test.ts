@@ -7,7 +7,7 @@ import { compareSource, compareReading, observationsDiffer } from "../docs/watch
 import { parseDsn } from "../convex/sentry";
 
 // convex-test requires the glob to include the _generated directory.
-const modules = import.meta.glob("../convex/**/*.ts");
+const modules = (import.meta as any).glob("../convex/**/*.ts");
 
 const SITE = "https://data.cityofchicago.org";
 const VALID_DSN = "https://0123456789abcdef0123456789abcdef@o42.ingest.us.sentry.io/987";

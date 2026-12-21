@@ -2,7 +2,7 @@
 
 ## 180-character overview (paste-ready, 175 chars)
 
-Civic evidence ledger joining Chicago's contract register to its payment record: 42-46% of payment dollars since 2022 carry no contract. For journalists, watchdogs, residents.
+Civic evidence ledger joining Chicago's contract register to its payment record: 41-46% of payment dollars since 2022 carry no contract. For journalists, watchdogs, residents.
 
 ## Builder + track info (form fields)
 

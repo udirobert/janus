@@ -28,7 +28,7 @@ function samePair(a: Pair | null | undefined, b: Pair): boolean {
 async function latestObservation(ctx: { db: any }) {
   const [row] = await ctx.db
     .query("observations")
-    .withIndex("by_checkedAt", (q) => q)
+    .withIndex("by_checkedAt", (q: any) => q)
     .order("desc")
     .take(1);
   return row ?? null;
@@ -44,7 +44,7 @@ async function startCheck(ctx: { db: any; scheduler: any }): Promise<boolean> {
   const now = Date.now();
   const existing = await ctx.db
     .query("checks")
-    .withIndex("by_key", (q) => q.eq("key", "portal"))
+    .withIndex("by_key", (q: any) => q.eq("key", "portal"))
     .unique();
   if (
     existing &&
@@ -87,11 +87,11 @@ export const status = query({
   handler: async (ctx) => {
     const check = await ctx.db
       .query("checks")
-      .withIndex("by_key", (q) => q.eq("key", "portal"))
+      .withIndex("by_key", (q: any) => q.eq("key", "portal"))
       .unique();
     const history = await ctx.db
       .query("observations")
-      .withIndex("by_checkedAt", (q) => q)
+      .withIndex("by_checkedAt", (q: any) => q)
       .order("desc")
       .take(HISTORY_LIMIT);
     return {
@@ -153,7 +153,7 @@ export const finish = internalMutation({
   handler: async (ctx, { startedAt, result }) => {
     const check = await ctx.db
       .query("checks")
-      .withIndex("by_key", (q) => q.eq("key", "portal"))
+      .withIndex("by_key", (q: any) => q.eq("key", "portal"))
       .unique();
     if (!check || check.state !== "checking" || check.startedAt !== startedAt) {
       return null; // stale poll result — not the active check
@@ -173,7 +173,7 @@ export const finish = internalMutation({
         });
         const extra = await ctx.db
           .query("observations")
-          .withIndex("by_checkedAt", (q) => q)
+          .withIndex("by_checkedAt", (q: any) => q)
           .order("desc")
           .take(HISTORY_LIMIT + 1);
         for (const row of extra.slice(HISTORY_LIMIT)) {
