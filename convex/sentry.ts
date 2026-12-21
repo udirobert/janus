@@ -1,8 +1,9 @@
 /**
- * Best-effort, backend-only failure signal to Sentry — no SDK, no sessions,
- * no user data, nothing from the request. One sanitized static event per
- * failed scheduled source check, delivered over Sentry's documented HTTPS
- * envelope ingestion endpoint. Disabled entirely when SENTRY_DSN is unset.
+ * Best-effort, backend-only signal to Sentry — no SDK, no sessions, no user
+ * data, nothing from the request. One sanitized static event per portal check
+ * that fails, and one when a later check recovers. Delivered over Sentry's
+ * documented HTTPS envelope ingestion endpoint. Disabled entirely when
+ * SENTRY_DSN is unset.
  *
  * DSN shape accepted: https://<32-hex public key>@<host>.ingest[.region].sentry.io/<numeric project id>
  * Anything else is ignored rather than trusted.
@@ -45,10 +46,13 @@ export function parseDsn(dsn: string | undefined):
   };
 }
 
+export type SentryLevel = "error" | "info";
+
 /** Fire-and-forget: resolves false instead of throwing on any failure. */
-export async function reportCheckFailure(
+export async function reportEvent(
+  message: string,
+  level: SentryLevel = "error",
   dsn?: string,
-  message = "Chicago source check failed",
 ): Promise<boolean> {
   const configured = dsn ?? env.SENTRY_DSN;
   const parsed = parseDsn(configured);
@@ -57,7 +61,7 @@ export async function reportCheckFailure(
     // with no trace — surface it in the deployment logs instead.
     if (configured) {
       console.error(
-        "SENTRY_DSN is set but is not a recognized Sentry DSN; check failure reports are disabled",
+        "SENTRY_DSN is set but is not a recognized Sentry DSN; Sentry reports are disabled",
       );
     }
     return false;
@@ -69,7 +73,7 @@ export async function reportCheckFailure(
     JSON.stringify({
       event_id: eventId,
       message,
-      level: "error",
+      level,
       platform: "other",
       timestamp: Date.now() / 1000,
     }),
@@ -97,5 +101,5 @@ export async function reportCheckFailure(
 export const verify = internalAction({
   args: {},
   returns: v.boolean(),
-  handler: () => reportCheckFailure(undefined, "Janus Sentry verification event"),
+  handler: () => reportEvent("Janus Sentry verification event"),
 });

@@ -293,6 +293,40 @@ describe("convex watcher", () => {
     expect(await t.action(internal.sentry.verify)).toBe(false);
   });
 
+  it("stays quiet on a normal success, then reports one failure and one recovery", async () => {
+    process.env.SENTRY_DSN = VALID_DSN;
+    const t = convexTest(schema, modules);
+
+    const quiet = mockPortal(base);
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+    expect(quiet.sentryCalls).toHaveLength(0); // success with no prior failure: no event
+
+    const failing = mockPortal({ contracts: { fail: true }, payments: { fail: true } });
+    pastCooldown();
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+    expect(failing.sentryCalls).toHaveLength(1);
+    expect(failing.sentryCalls[0].body).toContain("Chicago source check failed");
+    expect(failing.sentryCalls[0].body).toContain('"level":"error"');
+
+    const recovered = mockPortal(base);
+    pastCooldown();
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+    expect(recovered.sentryCalls).toHaveLength(1);
+    expect(recovered.sentryCalls[0].body).toContain("Chicago source check recovered");
+    expect(recovered.sentryCalls[0].body).toContain('"level":"info"');
+    expect((await t.query(api.watch.status)).check?.state).toBe("ok");
+
+    // A second success in a row is quiet again.
+    const stillQuiet = mockPortal(base);
+    pastCooldown();
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+    expect(stillQuiet.sentryCalls).toHaveLength(0);
+  });
+
   it("logs instead of silently disabling reporting when the DSN is set but unrecognized", async () => {
     // A legacy DSN host (no .ingest) is the realistic misconfiguration.
     process.env.SENTRY_DSN = "https://0123456789abcdef0123456789abcdef@o42.sentry.io/987";

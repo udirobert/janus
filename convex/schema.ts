@@ -10,6 +10,10 @@ export default defineSchema({
     startedAt: v.number(),
     state: v.union(v.literal("checking"), v.literal("ok"), v.literal("failed")),
     finishedAt: v.union(v.null(), v.number()),
+    // Outcome of the last completed check, kept across the next check's
+    // 'checking' state so a success after a failure can be reported as a
+    // recovery.
+    lastFinishedState: v.optional(v.union(v.literal("ok"), v.literal("failed"))),
   }).index("by_key", ["key"]),
 
   // One row per *changed* portal reading — identical readings are not stored.

@@ -8,7 +8,7 @@ import {
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { readPortal } from "../docs/portal.js";
-import { reportCheckFailure } from "./sentry.js";
+import { reportEvent } from "./sentry.js";
 
 const COOLDOWN_MS = 5 * 60 * 1000;
 const HISTORY_LIMIT = 6;
@@ -138,8 +138,13 @@ export const poll = internalAction({
     } catch {
       result = null;
     }
-    await ctx.runMutation(internal.watch.finish, { startedAt, result });
-    if (!result) await reportCheckFailure(); // best-effort; isolated from status
+    const outcome = await ctx.runMutation(internal.watch.finish, { startedAt, result });
+    // Best-effort and isolated from status: one event on failure, one when a
+    // later check recovers. Quiet runs send nothing.
+    if (outcome === "failed") await reportEvent("Chicago source check failed");
+    else if (outcome === "recovered") {
+      await reportEvent("Chicago source check recovered", "info");
+    }
     return null;
   },
 });
@@ -148,23 +153,32 @@ export const poll = internalAction({
  * Internal: record the outcome. Guards that this is still the active check
  * (singleton 'checking' row with the same startedAt), stores the reading
  * only when it differs from the previous stored observation, and keeps at
- * most HISTORY_LIMIT observations.
+ * most HISTORY_LIMIT observations. Returns what happened so the caller can
+ * decide whether the event is worth reporting: 'stale' (nothing recorded),
+ * 'failed', 'ok', or 'recovered' (ok after a failed check).
  */
 export const finish = internalMutation({
   args: { startedAt: v.number(), result: v.union(readingPair, v.null()) },
-  returns: v.null(),
+  returns: v.union(
+    v.literal("stale"),
+    v.literal("failed"),
+    v.literal("ok"),
+    v.literal("recovered"),
+  ),
   handler: async (ctx, { startedAt, result }) => {
     const check = await ctx.db
       .query("checks")
       .withIndex("by_key", (q) => q.eq("key", "portal"))
       .unique();
     if (!check || check.state !== "checking" || check.startedAt !== startedAt) {
-      return null; // stale poll result — not the active check
+      return "stale" as const; // stale poll result — not the active check
     }
+    const wasFailed = check.lastFinishedState === "failed";
     const finishedAt = Date.now();
     await ctx.db.patch(check._id, {
       state: result ? "ok" : "failed",
       finishedAt,
+      lastFinishedState: result ? "ok" : "failed",
     });
     if (result) {
       const latest = await latestObservation(ctx);
@@ -184,6 +198,7 @@ export const finish = internalMutation({
         }
       }
     }
-    return null;
+    if (!result) return "failed" as const;
+    return wasFailed ? ("recovered" as const) : ("ok" as const);
   },
 });

@@ -18,7 +18,7 @@
 ## Partner evidence
 
 - **Convex:** Deployed to production (`enduring-cobra-684`). Optional shared source checks, six-hour cron, and reactive history of the last six distinct readings. The cron ran on its own after deploy and recorded the live portal reading (189,643 contracts / 498,131 payments rows); the browser feed updates without a refresh (`convex/schema.ts`, `convex/watch.ts`, `convex/crons.ts`, `docs/watch.js`, `docs/index.html`).
-- **Sentry:** Connected on the production deployment — a failed portal check posts one sanitized event over Sentry's HTTPS envelope endpoint, no SDK. Delivery verified against the live project: event "Janus Sentry verification event" landed as issue `JANUS-1` (`npx convex run sentry:verify --prod`). The DSN lives in the deployment env only, never the repo; an unset DSN disables reporting, and a set-but-unrecognized DSN logs instead of failing silently (`convex/sentry.ts`, `convex/watch.ts`, `test/watch.test.ts`).
+- **Sentry:** Connected on the production deployment — one sanitized event per portal check that fails (error), and one when a later check recovers (info), over Sentry's HTTPS envelope endpoint, no SDK. Quiet checks send nothing. Delivery verified against the live project: event "Janus Sentry verification event" landed as issue `JANUS-1` (`npx convex run sentry:verify --prod`), and a successful check afterwards added no issue. The DSN lives in the deployment env only, never the repo; an unset DSN disables reporting, and a set-but-unrecognized DSN logs instead of failing silently (`convex/sentry.ts`, `convex/watch.ts`, `test/watch.test.ts`).
 
 ## Log
 
@@ -36,3 +36,6 @@ Deployed the shared monitor to production and pointed the published page at it. 
 
 ### 2026-12-21 - working tree (Sentry)
 Connected Sentry on production and added a one-shot verification action so the wiring can be checked end to end. The verification event arrived in the project as `JANUS-1` (`convex/sentry.ts`, `test/watch.test.ts`).
+
+### 2026-12-21 - working tree (recovery reporting)
+A check that succeeds after a failed one now reports a recovery event, so the Sentry project hears about the end of an outage and stays quiet otherwise. Verified on production: a forced check stored no duplicate observation and added no issue (`convex/schema.ts`, `convex/watch.ts`, `convex/sentry.ts`, `test/watch.test.ts`).
