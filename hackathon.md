@@ -13,11 +13,11 @@
 - **Auth:** none
 - **AI models:** deepseek-v4p1-flash-1214-ultrafast (offline advisory generation via Fireworks Nexus)
 - **Started:** 2026-12-16T00:43:58Z
-- **Last updated:** 2026-12-21T05:02:00Z
+- **Last updated:** 2026-12-21T22:24:00Z
 
 ## Partner evidence
 
-- **Convex:** Deployed to production (`enduring-cobra-684`). Optional shared source checks, six-hour cron, and reactive history of the last six distinct readings. The cron ran on its own after deploy and recorded the live portal reading (189,643 contracts / 498,131 payments rows); the browser feed updates without a refresh (`convex/schema.ts`, `convex/watch.ts`, `convex/crons.ts`, `docs/watch.js`, `docs/index.html`).
+- **Convex:** Deployed to production (`enduring-cobra-684`). Optional shared source checks, a six-hour cron, compact reactive publication-diff batches, moderated reader notes, and a public moderation ledger. The cron ran on its own after deploy and recorded the live portal reading (189,643 contracts / 498,131 payments rows); the browser feed updates without a refresh (`convex/schema.ts`, `convex/watch.ts`, `convex/crons.ts`, `docs/watch.js`, `docs/index.html`).
 - **Sentry:** Connected on the production deployment — one sanitized event per portal check that fails (error), and one when a later check recovers (info), over Sentry's HTTPS envelope endpoint, no SDK. Quiet checks send nothing. Delivery verified against the live project: event "Janus Sentry verification event" landed as issue `JANUS-1` (`npx convex run sentry:verify --prod`), and a successful check afterwards added no issue. The DSN lives in the deployment env only, never the repo; an unset DSN disables reporting, and a set-but-unrecognized DSN logs instead of failing silently (`convex/sentry.ts`, `convex/watch.ts`, `test/watch.test.ts`).
 
 ## Log
@@ -40,8 +40,8 @@ A check that succeeds after a failed one now reports a recovery event, so the Se
 ### 2026-12-21 - 903070d
 Design pass on the published ledger: editorial serif display, softer cards, hover and focus states, and reduced-motion support (`docs/styles.css`, `docs/index.html`).
 
-### 2026-12-21 - working tree
-Added a live reader-notes feed to the overview so the annotations layer is discoverable without opening the right vendor first: `annotations:recentApproved` returns the latest approved notes ledger-wide and the overview subscribes reactively. Seeded two genuine maintainer notes (statutory pension context; the Transity spelling provenance) through the real submission-and-moderation path. Fixed mobile horizontal overflow in the data tables (390px viewport verified clean across all six views) (`convex/annotations.ts`, `docs/annotations.js`, `docs/app.js`, `docs/styles.css`, `test/feed.test.ts`).
+### 2026-12-21 - 33e9dd2
+Fixed mobile horizontal overflow in the data tables; a 390px viewport verified clean across all six views (`docs/styles.css`).
 
 ### 2026-12-21 - 0d5f20d
 Added moderated reader annotations. Any reader can attach a context, correction or question note to a vendor entry; nothing is public until a moderator approves it in the key-gated console (`docs/admin.html`, unlisted). Approved notes appear in every open browser without a refresh, and the pending-queue length is public. Verified live end-to-end: a note submitted through the reader UI updated the queue count reactively, was approved in a separate browser, and appeared in the first browser without a reload. Abuse walls are structural rather than account-based: honeypot accept-and-drop, length validation, a 100-note queue cap, and moderation-gated visibility (`convex/annotations.ts`, `docs/annotations.js`, `docs/app.js`, `test/annotations.test.ts` — 11 cases).
@@ -51,3 +51,8 @@ Reader notes reach the overview: approved notes and the pending-queue count load
 
 ### 2026-12-21 - de446c5
 Added approved-count badges to the vendor list so entries carrying reader notes are marked in search results (`annotations:approvedCounts` feeds a synchronous badge lookup; one shared subscription repaints on moderation changes). Fixed the paint race where counts arriving before the 4.3MB vendor index never repainted. Seeded maintainer context notes for Cook County Treasurer and Nationwide Retirement Solution through the real submit-and-moderate path — four approved notes now cover the highest-traffic vendor pages (`convex/annotations.ts`, `docs/annotations.js`, `docs/app.js`, `test/feed.test.ts`).
+
+### 2026-12-21 - 59626e7
+Week 2 turned the source monitor into a publication watchdog. When Chicago's payments dataset passes the stored watermark, the Convex action now reads Socrata row-level `:created_at`/`:updated_at` fields and stores a compact append-only batch: gross created/revised rows and dollars, the direct-voucher split, net portal movement, sample rows, source-row IDs, and before/after portal totals. It does not mirror the payment dataset; the row watermark comes from a `max(:updated_at)` aggregate rather than the 100-row provenance sample, so large batches cannot re-ingest themselves. Verified end to end on dev: the first real post-snapshot batch recorded 238 gross rows totaling $42,995,399.69, of which 237 rows / $42,964,352.09 are direct voucher, while net portal movement is +237 rows / +$42,964,352.09. The apparent one-row / $31,047.60 gross-net gap is preserved and labeled as visible replacement-or-removal evidence, not smoothed over or interpreted as intent. The static method page now explains the distinction between frozen reproducible figures and live portal deltas (`docs/portal.js`, `convex/schema.ts`, `convex/watch.ts`, `docs/watch.js`, `docs/app.js`, `test/watch.test.ts`).
+
+The reader-evidence layer grew with it: notes can carry a bounded optional source reference, the moderation console shows that evidence before approval, and a public moderation ledger exposes decision counts and recent decision metadata without rejected note text. The overview now opens with a three-minute judge path linking the finding, live proof, human layer and method. Reduced-motion preferences are respected for in-page scrolling, and the footer now names Build Break rather than the superseded Fireworks event. Verification: `pipeline/check.py` passes, `tsc --noEmit` passes, and 42 backend tests pass (`convex/annotations.ts`, `docs/annotations.js`, `docs/index.html`, `docs/styles.css`, `test/annotations.test.ts`, `README.md`).
