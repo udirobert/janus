@@ -34,8 +34,12 @@ async function ensureNoteCounts() {
   try {
     if (!annotationsModule) annotationsModule = await import("./annotations.js");
     await annotationsModule.startNoteCounts(() => {
+      // Re-render whenever counts change while the vendors view is visible.
+      // renderVendors is idempotent and cache-backed, so calling it early —
+      // before the first paint finishes — is safe and closes the race where
+      // counts arrive before vendors.json does.
       const v = document.getElementById("view-vendors");
-      if (v && !v.classList.contains("hidden") && vindex) renderVendors();
+      if (v && !v.classList.contains("hidden")) renderVendors();
     });
   } catch { /* optional layer */ }
 }
