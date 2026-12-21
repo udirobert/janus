@@ -41,10 +41,15 @@ Do these in order, narrating lightly:
 2. Scroll the year-by-year chart — the blue/ochre split. "Blue is contracted, ochre is uncontracted."
 3. Click **Uncontracted** — top DV vendors. "These are the vendors receiving the most
    uncontracted money. Again — a category, not an accusation."
-4. Click a big vendor in **Vendors** (pick one with both contracts AND high DV — e.g. one of
-   the top-5 detail vendors). Show the two-faces panel: contracts awarded on one side,
-   payments received on the other. Show the advisory box and say: "this passage is Nexus-generated;
-   the numbers around it are not."
+4. **Vendors** — the three-beat arc (concrete picks, all verified rendering with advisory):
+   a. Search **CHICAGO TRANSIT** — the both-faces vendor: 12 contracts on one side, $1.1B in
+      payments on the other, 31% of it direct voucher. Show the advisory box: "this passage is
+      Nexus-generated; every number around it is deterministic."
+   b. Search **MUNICIPAL EMPLOYEE PENSION** — $4.1B, 100% DV, zero contracts. THE pivotal beat:
+      "the largest uncontracted recipient is the city's own pension fund. That is not corruption —
+      that is how pension contributions flow. This is why Janus shows the record instead of
+      accusing anyone."
+   c. Optional: **COOK COUNTY TREASURER** — intergovernmental pass-throughs, 97% DV.
 5. Click **Method** — scroll the join breakdown table. "Every number on this site recomputes
    from the raw city data with `pipeline/build.py`."
 

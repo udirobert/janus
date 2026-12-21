@@ -1,0 +1,178 @@
+# Build Break (buildbreak.sh) — opportunity note
+
+> Decision record written 2026-12-21. Sources: the official event reference
+> (`https://buildbreak.sh/llms-full.txt`, retrieved 2026-12-21), the live
+> Week 1 approved gallery (53 entries, pulled from the event's own backend
+> 2026-12-21), and the official Build Break skill's partner reference.
+> Event runs 2026-12-14 → 2027-01-15. Week 2 opens Mon Dec 21, 9:00 AM PT.
+
+## Why janus is the candidate
+
+**janus is the only project in the workshop that is both age-eligible and
+architecturally close.** The hard eligibility rule, verbatim from the FAQ:
+
+> **Can I enter an app I started before December 14?**
+> **No. Your app has to be new.**
+
+janus's first commit is 2026-12-16 — inside the window. Everything else with
+a prepared Build Break build log (grunds 2026-09-05, clawdy 2026-10-07,
+doorknock 2026-11-15, databard 2026-04-17, civicord 2026-09-07) predates the
+event and is ineligible by the letter of the rules. Other in-window builds
+(night-shift-reddit, inkwell, counterweight-ferry, depthproof, protorun) are
+the right age but wrong shape — none uses Convex, and none is a natural fit.
+
+The other hard requirements janus already meets or nearly meets:
+
+- **Live URL:** yes — https://udirobert.github.io/janus/
+- **Public GitHub repo:** yes — https://github.com/udirobert/janus
+- **Built with Convex + at least one partner:** **no — this is the gap.**
+  Everything below is about closing it honestly.
+
+No exclusivity rule exists in the FAQ: entering janus in the HackerSquad
+event does not disqualify it here. Age eligibility does not expire week to
+week — an app started after Dec 14 can be entered in any later week, and
+re-entered across weeks. One submission per person/team per week; entries
+are editable until the week closes (Sundays 11:59 PM PT; Week 5 final is
+Fri 2027-01-15 **5:00 PM** PT). Winners announced 2027-01-22.
+
+## Week 1 field research — 53 approved entries, read in full
+
+### Partner usage frequency (the crowded and open lanes)
+
+| Partner | Entries | Lane |
+|---|---|---|
+| convex | 53 | required |
+| sentry | 36 | saturated — table stakes, not a differentiator |
+| firecrawl | 20 | crowded |
+| mastra | 17 | crowded |
+| assemblyai | 15 | crowded, but demos well |
+| workos | 11 | moderate |
+| daytona | 10 | moderate, clustered in devops entries |
+| entire | 9 | moderate |
+| supermemory | 5 | open-ish |
+| composio | 3 | open |
+| photon | 3 | open |
+| treg | 2 | open |
+| anchorbrowser | 2 | open |
+| instabox | 2 | open |
+| gitcafe | 2 | open |
+| hedra | 1 | nearly empty |
+| revyl | **0** | **completely empty — no Week 1 entry used it** |
+
+Partners per entry (excluding Convex): mode is 1–3; only 8 entries used 5+.
+Breadth is common; depth is rare. Judges are partner employees who each
+judge what they know — an open lane with real depth beats a crowded lane
+with a shallow integration.
+
+### Archetype census (what the field looks like)
+
+- **Web/page watchers** (Firecrawl + cron + live feed): 6 entries —
+  driftwatch, changelog-watcher, smart-web-watcher, hackathon-radar ×2,
+  dropradar. CROWDED. Do not build another watcher.
+- **Devops / sandbox / incident tooling** (Daytona-heavy): ~9 entries —
+  canary, theseus, blackbox, nightshift-oncall, gremlin-arena, kubik,
+  breakroom, fixproof, exit-drill. CROWDED, and strong.
+- **Realtime queues / boards / feeds**: ~7 entries — helpqueue, shiplog,
+  antredesa, clipwell, shiftloom, girabrani, kolo-circle. Mostly thin.
+- **Voice apps**: ~7 entries — pitchroast, kefi, booth, read-to-me, aloud,
+  vroom, warroom. AssemblyAI demos well but the lane is busy.
+- **Games / playful realtime**: ~6 entries — spell-duel, snowglobe, latchbox,
+  bakaraoke, qed, vroom, branch. Moderately busy, high judge appeal.
+- **Agent guardrails/receipts**: 2 entries — mandate-live, agent-receipt.
+- **Civic / public-interest data**: **1 entry — sorry-wave** (Georgia DOT
+  crash records mapped to real intersections, AssemblyAI voice reporting).
+  Effectively an open lane, and it is *our* lane.
+
+### What separates strong entries (consistent pattern)
+
+1. **Quantified adversarial demos.** Mandate Live: "unguarded loses $984,
+   guarded loses $0." Quorum: evaluated on 120 VizWiz questions. Theseus:
+   "backtested at 13/13 on real Dependabot PRs." Numbers beat adjectives.
+2. **A live moment a judge can see in one click** — realtime multiplayer,
+   a board that moves, a voice that transcribes in front of them.
+3. **Human stakes.** The three most memorable entries are emotional:
+   read-to-me (grandparents reading to kids at distance), chorus (voices
+   of people you love), sorry-wave (a student nearly hit crossing to
+   class). Public-data work lands when it is framed as a person story,
+   not a database story.
+4. **Real data at real scale.** Sorry Wave leads with "226 Georgia DOT
+   records at Chastain and Frey." janus's equivalent — 498,131 payments,
+   $21.8B uncontracted — is stronger than anything in the field on this axis.
+
+## The conversion plan — closing the Convex gap honestly
+
+The risk to avoid: bolting Convex onto a finished static site reads as
+integration-as-costume, and the judges' agents scan for exactly that. The
+defense is that each piece below is something a static site *cannot do* —
+they are real product capabilities, not decoration. The zero-dependency
+static mirror stays as the archival/reproducibility layer; the Convex layer
+is the live product.
+
+### Proposed feature set (each justified by a real user need)
+
+1. **Reactive explorer backend.** Serve explorer state from Convex queries
+   instead of precomputed JSON only. Justification: enables the two
+   features below; static JSON cannot change after deploy.
+2. **Portal-watch crons — the headline feature.** Chicago's Socrata
+   datasets *update*. A Convex cron re-checks the portal on a schedule,
+   Firecrawl change-tracking watches the dataset pages, and when the city
+   republishes, the ledger re-joins and the explorer updates live — with a
+   visible "as of" stamp and a diff feed (what changed since last snapshot).
+   This is a genuinely useful watchdog feature no static site can offer,
+   and it makes the app's live moment: *watch the public record change*.
+3. **Public annotations / corrections queue.** Readers flag a mismatch or
+   add context beside a vendor or contract; moderated review queue;
+   approved annotations appear live for everyone. Realtime by construction.
+4. **Sentry** for error monitoring and tracing (table stakes — 36 of 53
+   entries have it; absence is conspicuous).
+
+Partner stack: **convex + firecrawl + sentry** (3, matching the modal
+depth) — optionally + supermemory *only if* reader memory of watched
+vendors is real. Do not pad.
+
+### The pitch shape (following the field's strong-entry pattern)
+
+Lead with the numbers already in hand — 48.4% of payment transactions,
+$21.8B with no contract — then the live moment: "the city republished the
+payment record on Tuesday; watch the ledger re-join itself." Then one
+human frame: a small vendor or a journalist checking what a company is
+really owed. Quantified, live, human — in that order.
+
+## Honest risks
+
+- **Conversion effort is real.** ~500k rows is heavy for naive Convex
+  storage; the design must aggregate server-side and store derived
+  documents, not raw rows. Estimate: 3–5 focused days for a credible
+  Week 2/3 entry. If it can't be made genuinely reactive, don't submit.
+- **The HackerSquad story was zero-dependency purity.** The two events
+  reward opposite aesthetics. The Convex version must be framed as the
+  product growing a live layer, not a rewrite — and the static mirror
+  should keep working exactly as it does today.
+- **One entry per week across the whole workshop.** If janus takes
+  Week 2, nothing else can be entered that week — including any fresh
+  build. Decide the weekly sequence deliberately: currently nothing else
+  eligible exists, so this is only a constraint if a new build starts.
+- **Rules exposure elsewhere in the workshop (not janus's problem, but
+  recorded here once):** grunds is in the approved Week 1 gallery despite
+  being age-ineligible; its own hackathon.md prints `Started: 2026-09-05`.
+  That entry's exposure is independent of anything decided here.
+
+## Decision
+
+**Open.** Recommended path: convert janus for a Week 2 or Week 3 entry with
+the portal-watch cron as the headline live feature, firecrawl + sentry as
+the partner evidence, and the static mirror preserved. The fallback — a
+fresh small Convex app — is weaker because it abandons the only asset the
+workshop has that is simultaneously eligible, data-rich, and in an open
+competitive lane.
+
+## Sources
+
+- Event reference: https://buildbreak.sh/llms-full.txt (2026-12-21)
+- Rules/FAQ: same document — new-app rule, one-per-week, week windows,
+  judging ("judges and agents look at each repo and project to confirm the
+  app uses the Build Break partner stack")
+- Week 1 gallery: 53 approved entries, pulled from the event backend
+  2026-12-21; archetype census and partner frequencies computed from it
+- Partner integration signals: official skill reference at
+  https://github.com/waynesutton/buildbreak/tree/main/skills/buildbreak
