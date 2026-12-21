@@ -23,7 +23,7 @@ Views: overview with year-by-year contracted/uncontracted shape · uncontracted-
 
 ### Reader notes — moderated, realtime
 
-Any reader can attach a **context**, **correction** or **question** note to a vendor entry. Nothing becomes public until a moderator approves it in the review console — visibility is the moderation wall, so no accounts are needed. Approved notes appear in every open browser without a refresh; the length of the review queue is itself public. This is the layer a purely static site cannot have, and it is why the ledger runs on Convex rather than GitHub Pages alone.
+Any reader can attach a **context**, **correction** or **question** note to a vendor entry. Nothing becomes public until a moderator approves it in the review console — visibility is the moderation wall, so no accounts are needed. Approved notes appear in every open browser without a refresh; the length of the review queue is itself public. This is the layer a purely static site cannot have, and it is why the ledger runs on Convex rather than GitHub Pages alone. The overview carries a live feed of the latest approved notes ledger-wide, and vendor rows in the explorer are badged with their published-note counts.
 
 ## Reproduce every number
 

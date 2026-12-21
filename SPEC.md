@@ -1,5 +1,8 @@
 # Janus — Fireworks Ultra-fast Buildathon entry
 
+
+> **Status note (2026-12-21):** this spec was written for the Fireworks Ultra-fast Buildathon. The project was ultimately entered in **Build Break** instead — see `BUILD_BREAK.md` for the decision and `hackathon.md` for the live build log. The product design below remains accurate.
+
 Name: **Janus** — contracts look forward, payments look back; one gaze joining both. Concept: *Every dollar Chicago
 pays out, tied to the contract it came from — and the half that isn't.*
 
