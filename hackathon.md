@@ -9,11 +9,11 @@
 - **Convex deployment:** enduring-cobra-684 (production, `ungethe:janus`)
 - **Components:** none
 - **Partner stack:** convex, sentry
-- **Convex features:** schema, indexes, realtime queries, mutations, actions, scheduled functions, crons
+- **Convex features:** schema, indexes, realtime queries, mutations, actions, scheduled functions, crons, typed env config
 - **Auth:** none
 - **AI models:** deepseek-v4p1-flash-1214-ultrafast (offline advisory generation via Fireworks Nexus)
 - **Started:** 2026-12-16T00:43:58Z
-- **Last updated:** 2026-12-21T03:09:00Z
+- **Last updated:** 2026-12-21T04:30:00Z
 
 ## Partner evidence
 
@@ -32,10 +32,13 @@ Added shareable vendor views and source checks against Chicago's row counts and 
 Added recovery for stalled checks and unavailable shared feeds. Tested the scheduled action in memory and kept the last good observation after failures (`convex/watch.ts`, `docs/watch.js`, `test/watch.test.ts`).
 
 ### 2026-12-21 - working tree (deployment)
-Deployed the shared monitor to production and pointed the published page at it. The cron fired on its own and stored the current portal reading; repeated identical readings store no duplicate rows. A DSN that is set but malformed now logs rather than disabling reports silently (`convex/sentry.ts`, `docs/index.html`, `hackathon.md`, `test/watch.test.ts`).
+Deployed the shared monitor to production and pointed the published page at it. The cron fired on its own and stored the current portal reading; repeated identical readings store no duplicate rows. A DSN that is set but malformed now logs rather than disabling reports silently (`convex/sentry.ts`, `docs/index.html`, `hackathon.md`, `test/watch.test.ts`). Reader annotations add a second load-bearing use: moderated notes with reactive delivery to every open reader (`convex/annotations.ts`, `docs/annotations.js`).
 
 ### 2026-12-21 - working tree (Sentry)
 Connected Sentry on production and added a one-shot verification action so the wiring can be checked end to end. The verification event arrived in the project as `JANUS-1` (`convex/sentry.ts`, `test/watch.test.ts`).
+
+### 2026-12-21 - 0d5f20d
+Added moderated reader annotations. Any reader can attach a context, correction or question note to a vendor entry; nothing is public until a moderator approves it in the key-gated console (`docs/admin.html`, unlisted). Approved notes appear in every open browser without a refresh, and the pending-queue length is public. Verified live end-to-end: a note submitted through the reader UI updated the queue count reactively, was approved in a separate browser, and appeared in the first browser without a reload. Abuse walls are structural rather than account-based: honeypot accept-and-drop, length validation, a 100-note queue cap, and moderation-gated visibility (`convex/annotations.ts`, `docs/annotations.js`, `docs/app.js`, `test/annotations.test.ts` — 11 cases).
 
 ### 2026-12-21 - working tree (recovery reporting)
 A check that succeeds after a failed one now reports a recovery event, so the Sentry project hears about the end of an outage and stays quiet otherwise. Verified on production: a forced check stored no duplicate observation and added no issue (`convex/schema.ts`, `convex/watch.ts`, `convex/sentry.ts`, `test/watch.test.ts`).

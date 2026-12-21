@@ -17,9 +17,13 @@ The headline findings, computed mechanically from the city's own fields:
 
 ## Live explorer
 
-**https://udirobert.github.io/janus/** — static site, no backend, no tracking. Ledger totals are precomputed. Source watch can check the city portal on demand or use a configured Convex feed.
+**https://udirobert.github.io/janus/** — a static mirror that stays complete on its own (all ledger totals precomputed, no tracking), plus a live Convex layer doing the two things a static site cannot: watching the city portal on a schedule and carrying moderated reader notes. Every live feature degrades silently — without the deployment, the mirror still works.
 
 Views: overview with year-by-year contracted/uncontracted shape · uncontracted-spend leaderboards · vendor explorer showing each vendor's two faces (contracts awarded vs. payments received) · department breakdown · recent awards feed · full method page.
+
+### Reader notes — moderated, realtime
+
+Any reader can attach a **context**, **correction** or **question** note to a vendor entry. Nothing becomes public until a moderator approves it in the review console — visibility is the moderation wall, so no accounts are needed. Approved notes appear in every open browser without a refresh; the length of the review queue is itself public. This is the layer a purely static site cannot have, and it is why the ledger runs on Convex rather than GitHub Pages alone.
 
 ## Reproduce every number
 
