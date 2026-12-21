@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** deepseek-v4p1-flash-1214-ultrafast (offline advisory generation via Fireworks Nexus)
 - **Started:** 2026-12-16T00:43:58Z
-- **Last updated:** 2026-12-21T22:24:00Z
+- **Last updated:** 2026-12-21T22:58:00Z
 
 ## Partner evidence
 
@@ -55,4 +55,7 @@ Added approved-count badges to the vendor list so entries carrying reader notes 
 ### 2026-12-21 - 59626e7
 Week 2 turned the source monitor into a publication watchdog. When Chicago's payments dataset passes the stored watermark, the Convex action now reads Socrata row-level `:created_at`/`:updated_at` fields and stores a compact append-only batch: gross created/revised rows and dollars, the direct-voucher split, net portal movement, sample rows, source-row IDs, and before/after portal totals. It does not mirror the payment dataset; the row watermark comes from a `max(:updated_at)` aggregate rather than the 100-row provenance sample, so large batches cannot re-ingest themselves. Verified end to end on dev: the first real post-snapshot batch recorded 238 gross rows totaling $42,995,399.69, of which 237 rows / $42,964,352.09 are direct voucher, while net portal movement is +237 rows / +$42,964,352.09. The apparent one-row / $31,047.60 gross-net gap is preserved and labeled as visible replacement-or-removal evidence, not smoothed over or interpreted as intent. The static method page now explains the distinction between frozen reproducible figures and live portal deltas (`docs/portal.js`, `convex/schema.ts`, `convex/watch.ts`, `docs/watch.js`, `docs/app.js`, `test/watch.test.ts`).
 
-The reader-evidence layer grew with it: notes can carry a bounded optional source reference, the moderation console shows that evidence before approval, and a public moderation ledger exposes decision counts and recent decision metadata without rejected note text. The overview now opens with a three-minute judge path linking the finding, live proof, human layer and method. Reduced-motion preferences are respected for in-page scrolling, and the footer now names Build Break rather than the superseded Fireworks event. Verification: `pipeline/check.py` passes, `tsc --noEmit` passes, and 42 backend tests pass (`convex/annotations.ts`, `docs/annotations.js`, `docs/index.html`, `docs/styles.css`, `test/annotations.test.ts`, `README.md`).
+The reader-evidence layer grew with it: notes can carry a bounded optional source reference, and a public moderation ledger exposes decision counts and recent decision metadata without rejected note text. The overview now opens with a three-minute judge path linking the finding, live proof, human layer and method. Reduced-motion preferences are respected for in-page scrolling, and the footer now names Build Break rather than the superseded Fireworks event. Verification: `pipeline/check.py` passes, `tsc --noEmit` passes, and 42 backend tests pass (`convex/annotations.ts`, `docs/annotations.js`, `docs/index.html`, `docs/styles.css`, `test/annotations.test.ts`, `README.md`).
+
+### 2026-12-21 - 1b445f4
+Closed a reviewer-console gap in the evidence work: pending notes now display their optional evidence/source reference — linked only for http(s) URLs and escaped otherwise — before the approve/reject controls, so moderators can inspect provenance before publication (`docs/admin.html`).
