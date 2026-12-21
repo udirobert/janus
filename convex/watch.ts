@@ -5,6 +5,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { readPortal } from "../docs/portal.js";
 import { reportCheckFailure } from "./sentry.js";
@@ -25,10 +26,10 @@ function samePair(a: Pair | null | undefined, b: Pair): boolean {
   );
 }
 
-async function latestObservation(ctx: { db: any }) {
+async function latestObservation(ctx: QueryCtx | MutationCtx) {
   const [row] = await ctx.db
     .query("observations")
-    .withIndex("by_checkedAt", (q: any) => q)
+    .withIndex("by_checkedAt")
     .order("desc")
     .take(1);
   return row ?? null;
@@ -38,18 +39,18 @@ async function latestObservation(ctx: { db: any }) {
  * Shared starter for the public mutation and the cron tick. One check per
  * 5 minutes globally, regardless of who asks: on cooldown returns false,
  * otherwise upserts the singleton to 'checking' and schedules the poll.
- * A mutation body is a transaction, so the throttle is atomic.
+ * A mutation body is a transaction, so the throttle is atomic. The cooldown
+ * keys off startedAt only — a 'checking' row older than the window is a
+ * stalled check, and `finish` already ignores results that aren't the
+ * active startedAt, so re-arming is safe.
  */
-async function startCheck(ctx: { db: any; scheduler: any }): Promise<boolean> {
+async function startCheck(ctx: MutationCtx): Promise<boolean> {
   const now = Date.now();
   const existing = await ctx.db
     .query("checks")
-    .withIndex("by_key", (q: any) => q.eq("key", "portal"))
+    .withIndex("by_key", (q) => q.eq("key", "portal"))
     .unique();
-  if (
-    existing &&
-    (existing.state === "checking" || now - existing.startedAt < COOLDOWN_MS)
-  ) {
+  if (existing && now - existing.startedAt < COOLDOWN_MS) {
     return false;
   }
   const patch = {
@@ -87,11 +88,11 @@ export const status = query({
   handler: async (ctx) => {
     const check = await ctx.db
       .query("checks")
-      .withIndex("by_key", (q: any) => q.eq("key", "portal"))
+      .withIndex("by_key", (q) => q.eq("key", "portal"))
       .unique();
     const history = await ctx.db
       .query("observations")
-      .withIndex("by_checkedAt", (q: any) => q)
+      .withIndex("by_checkedAt")
       .order("desc")
       .take(HISTORY_LIMIT);
     return {
@@ -123,8 +124,9 @@ export const tick = internalMutation({
 
 /**
  * Internal: perform the actual portal read off the mutation transaction.
- * Only readPortal's own errors become a failed check — a failure to deliver
- * the optional Sentry event never affects the recorded status.
+ * Only readPortal's own errors become a failed check. The outcome is
+ * recorded before the best-effort Sentry delivery so a Sentry outage can
+ * never leave a check stuck 'checking' or alter its status.
  */
 export const poll = internalAction({
   args: { startedAt: v.number() },
@@ -134,9 +136,10 @@ export const poll = internalAction({
     try {
       result = await readPortal();
     } catch {
-      await reportCheckFailure(); // best-effort; isolated from status
+      result = null;
     }
     await ctx.runMutation(internal.watch.finish, { startedAt, result });
+    if (!result) await reportCheckFailure(); // best-effort; isolated from status
     return null;
   },
 });
@@ -153,7 +156,7 @@ export const finish = internalMutation({
   handler: async (ctx, { startedAt, result }) => {
     const check = await ctx.db
       .query("checks")
-      .withIndex("by_key", (q: any) => q.eq("key", "portal"))
+      .withIndex("by_key", (q) => q.eq("key", "portal"))
       .unique();
     if (!check || check.state !== "checking" || check.startedAt !== startedAt) {
       return null; // stale poll result — not the active check
@@ -173,7 +176,7 @@ export const finish = internalMutation({
         });
         const extra = await ctx.db
           .query("observations")
-          .withIndex("by_checkedAt", (q: any) => q)
+          .withIndex("by_checkedAt")
           .order("desc")
           .take(HISTORY_LIMIT + 1);
         for (const row of extra.slice(HISTORY_LIMIT)) {

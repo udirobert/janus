@@ -2,3 +2,13 @@ data/raw/
 __pycache__/
 .DS_Store
 node_modules/
+
+# Coding-agent tooling — local only, not part of the app.
+.agents/
+.claude/
+skills-lock.json
+
+# Local environment — never commit secrets. .env.example stays tracked.
+.env
+.env.*
+!.env.example

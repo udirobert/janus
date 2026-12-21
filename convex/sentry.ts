@@ -8,6 +8,8 @@
  * Anything else is ignored rather than trusted.
  */
 
+import { env } from "./_generated/server";
+
 const DSN_HOST = /^[a-z0-9-]+\.ingest(?:\.[a-z0-9-]+)?\.sentry\.io$/;
 const PUBLIC_KEY = /^[0-9a-f]{32}$/i;
 const TIMEOUT_MS = 5_000;
@@ -25,6 +27,11 @@ export function parseDsn(dsn: string | undefined):
   const project = url.pathname.replace(/\//g, "");
   if (
     url.protocol !== "https:" ||
+    !/^\/\d+\/?$/.test(url.pathname) ||
+    url.password ||
+    url.port ||
+    url.search ||
+    url.hash ||
     !DSN_HOST.test(url.hostname) ||
     !PUBLIC_KEY.test(url.username) ||
     !/^\d+$/.test(project)
@@ -39,8 +46,18 @@ export function parseDsn(dsn: string | undefined):
 
 /** Fire-and-forget: resolves false instead of throwing on any failure. */
 export async function reportCheckFailure(dsn?: string): Promise<boolean> {
-  const parsed = parseDsn(dsn ?? process.env.SENTRY_DSN);
-  if (!parsed) return false;
+  const configured = dsn ?? env.SENTRY_DSN;
+  const parsed = parseDsn(configured);
+  if (!parsed) {
+    // A DSN that is set but unrecognized would otherwise disable reporting
+    // with no trace — surface it in the deployment logs instead.
+    if (configured) {
+      console.error(
+        "SENTRY_DSN is set but is not a recognized Sentry DSN; check failure reports are disabled",
+      );
+    }
+    return false;
+  }
   const eventId = crypto.randomUUID().replace(/-/g, "");
   const envelope = [
     JSON.stringify({ event_id: eventId, sent_at: new Date().toISOString() }),

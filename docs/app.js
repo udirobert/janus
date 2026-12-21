@@ -73,19 +73,13 @@ async function renderOverview() {
   const eraCount = era.reduce((a, y) => a + y.count, 0);
   const eraDvCount = era.reduce((a, y) => a + y.dv_count, 0);
 
-  document.getElementById("h-dvcount").textContent = (() => {
-    const era = s.years.filter(y => +y.year >= 2022);
-    const lo = Math.min(...era.map(y => y.dv_share)) * 100;
-    const hi = Math.max(...era.map(y => y.dv_share)) * 100;
-    return lo.toFixed(0) + "–" + hi.toFixed(0) + "%";
-  })();
-  document.getElementById("h-dvdollars").textContent = fmtMoney(eraDv);
-  document.getElementById("h-dvshare").textContent = pct(t.dv_share);
-
   const eraShares = era.filter(y => y.total > 0).map(y => y.dv / y.total);
   const eraRange = eraShares.length
     ? `${(100 * Math.min(...eraShares)).toFixed(1)}–${(100 * Math.max(...eraShares)).toFixed(1)}%`
     : "—";
+  document.getElementById("h-dvcount").textContent = eraRange;
+  document.getElementById("h-dvdollars").textContent = fmtMoney(eraDv);
+  document.getElementById("h-dvshare").textContent = pct(t.dv_share);
   const cards = [
     [pct(eraDv / eraTotal), "of 2022–2026 payment dollars are direct voucher"],
     [fmtMoney(eraDv), "uncontracted dollars since 2022"],
@@ -111,7 +105,7 @@ async function renderOverview() {
       </div>
       <div class="nums">${fmtMoney(y.total)} · DV ${pct(y.dv_share)}</div></div>`;
   }).join("") + `<p class="srcnote">Blue: payments tied to a contract number. Ochre: direct voucher. Bar width scales to the year's total.</p>` +
-    `<p class="caveat-banner" style="margin-top:14px"><strong>Read the years carefully.</strong> The city summarizes payment data older than about two years into one row per vendor-contract-year, and rolls all of 1996–2002 into "2002" — this is documented dataset behavior, not missing coverage. Row <em>counts</em> are therefore not comparable across eras; only dollars are. In dollars the pattern is stark: direct vouchers are nearly absent before 2022 and 41–46% of every year since. Whether that reflects payment practice, recording practice, or how summarization treats uncontracted payments, the city's documentation does not say — and neither do we.</p>`;
+    `<p class="caveat-banner" style="margin-top:14px"><strong>Read the years carefully.</strong> The city summarizes payment data older than about two years into one row per vendor-contract-year, and rolls all of 1996–2002 into "2002" — this is documented dataset behavior, not missing coverage. Row <em>counts</em> are therefore not comparable across eras; only dollars are. In dollars the pattern is stark: direct vouchers are nearly absent before 2022 and ${eraRange} of every year since. Whether that reflects payment practice, recording practice, or how summarization treats uncontracted payments, the city's documentation does not say — and neither do we.</p>`;
 
   injectOverviewAdvisory();
   document.getElementById("srcnote").innerHTML =

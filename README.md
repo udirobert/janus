@@ -11,13 +11,13 @@ The headline findings, computed mechanically from the city's own fields:
 - $100.5 billion *is* tied to a contract number found in the register
 - only 457 payments cite a contract number missing from the register
 
-**The era break is itself a finding — read it carefully.** The city documents that payment rows older than about two years are summarized into one row per vendor-contract-year, and all of 1996–2002 is rolled into "2002". Row counts are therefore not comparable across eras; dollars are. In dollars, direct vouchers are nearly absent before 2022 and 41–46% of every year since. Whether that reflects payment practice, recording practice, or how summarization treats uncontracted payments, the city's documentation does not say — and neither does Janus. The recent full-coverage years are the honest read.
+**The era break is itself a finding — read it carefully.** The city documents that payment rows older than about two years are summarized into one row per vendor-contract-year, and all of 1996–2002 is rolled into "2002". Row counts are therefore not comparable across eras; dollars are. In dollars, direct vouchers are nearly absent before 2022 and 41–46% of every year since. Whether that reflects payment practice, recording practice, or how summarization treats uncontracted payments, the city's documentation does not say — and neither does Janus.
 
 > **Read this before anything else:** a direct voucher is *not* evidence of impropriety. Small one-off purchases, emergency payments, refunds and delegate-agency pass-throughs are legitimately paid without contracts. Janus shows the shape of the public record. It does not accuse anyone of anything.
 
 ## Live explorer
 
-**https://udirobert.github.io/janus/** — static site, no backend, no tracking. Everything you see is precomputed from the raw public data by the pipeline in this repo.
+**https://udirobert.github.io/janus/** — static site, no backend, no tracking. Ledger totals are precomputed. Source watch can check the city portal on demand or use a configured Convex feed.
 
 Views: overview with year-by-year contracted/uncontracted shape · uncontracted-spend leaderboards · vendor explorer showing each vendor's two faces (contracts awarded vs. payments received) · department breakdown · recent awards feed · full method page.
 

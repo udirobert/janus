@@ -1,0 +1,35 @@
+# Hackathon log
+
+- **Project:** Janus
+- **Event:** Build Break
+- **What it does:** Joins Chicago payments to contract records and checks whether the source datasets have changed since the snapshot was built.
+- **Live app:** https://udirobert.github.io/janus/
+- **Repo:** https://github.com/udirobert/janus
+- **Frontend:** Other
+- **Convex deployment:** enduring-cobra-684 (production, `ungethe:janus`)
+- **Components:** none
+- **Partner stack:** convex, sentry
+- **Convex features:** schema, indexes, realtime queries, mutations, actions, scheduled functions, crons
+- **Auth:** none
+- **AI models:** deepseek-v4p1-flash-1214-ultrafast (offline advisory generation via Fireworks Nexus)
+- **Started:** 2026-12-16T00:43:58Z
+- **Last updated:** 2026-12-21T03:09:00Z
+
+## Partner evidence
+
+- **Convex:** Deployed to production (`enduring-cobra-684`). Optional shared source checks, six-hour cron, and reactive history of the last six distinct readings. The cron ran on its own after deploy and recorded the live portal reading (189,643 contracts / 498,131 payments rows); the browser feed updates without a refresh (`convex/schema.ts`, `convex/watch.ts`, `convex/crons.ts`, `docs/watch.js`, `docs/index.html`).
+- **Sentry:** Optional server-side failure reports for portal checks. Disabled unless `SENTRY_DSN` is set (unset on the production deployment); delivery tested with a mock, and a set-but-unrecognized DSN now logs instead of failing silently (`convex/sentry.ts`, `convex/watch.ts`, `test/watch.test.ts`).
+
+## Log
+
+### 2026-12-21 - 06bad3a
+Built the ledger from the December 16 specification, originally for the Fireworks Ultra-fast Buildathon. Joined payments by contract number, kept direct vouchers and unmatched numbers separate, and labeled generated commentary as advisory (`pipeline/build.py`, `pipeline/advisory.py`, `docs/app.js`).
+
+### 2026-12-21 - 51cad08
+Added shareable vendor views and source checks against Chicago's row counts and update timestamps. The static site checks directly on request. The optional shared monitor records changes without replacing published figures (`docs/portal.js`, `docs/watch.js`, `convex/watch.ts`).
+
+### 2026-12-21 - working tree
+Added recovery for stalled checks and unavailable shared feeds. Tested the scheduled action in memory and kept the last good observation after failures (`convex/watch.ts`, `docs/watch.js`, `test/watch.test.ts`).
+
+### 2026-12-21 - working tree (deployment)
+Deployed the shared monitor to production and pointed the published page at it. The cron fired on its own and stored the current portal reading; repeated identical readings store no duplicate rows. A DSN that is set but malformed now logs rather than disabling reports silently (`convex/sentry.ts`, `docs/index.html`, `hackathon.md`, `test/watch.test.ts`).
