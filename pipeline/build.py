@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 RAW = Path("data/raw")
-OUT = Path("site/data")
+OUT = Path("docs/data")
 OUT.mkdir(parents=True, exist_ok=True)
 
 RETRIEVED_AT = datetime.now(timezone.utc).isoformat(timespec="seconds")

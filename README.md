@@ -26,8 +26,8 @@ Zero-dependency Python 3.10+:
 ```bash
 python3 pipeline/pull.py contracts    # ~55MB CSV snapshot from Socrata
 python3 pipeline/pull.py payments     # ~75MB CSV snapshot from Socrata
-python3 pipeline/build.py             # normalize + join + aggregate -> site/data/*.json
-python3 -m http.server -d site 8080   # browse locally at localhost:8080
+python3 pipeline/build.py             # normalize + join + aggregate -> docs/data/*.json
+python3 -m http.server -d docs 8080   # browse locally at localhost:8080
 ```
 
 Data sources (free, no key, City of Chicago Socrata API):
