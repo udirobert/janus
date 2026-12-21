@@ -48,3 +48,6 @@ Added moderated reader annotations. Any reader can attach a context, correction 
 
 ### 2026-12-21 - e08937a
 Reader notes reach the overview: approved notes and the pending-queue count load on first paint, so a visitor sees the live layer without opening a vendor (`convex/annotations.ts`, `docs/annotations.js`, `docs/app.js`, `test/feed.test.ts`).
+
+### 2026-12-21 - de446c5
+Added approved-count badges to the vendor list so entries carrying reader notes are marked in search results (`annotations:approvedCounts` feeds a synchronous badge lookup; one shared subscription repaints on moderation changes). Fixed the paint race where counts arriving before the 4.3MB vendor index never repainted. Seeded maintainer context notes for Cook County Treasurer and Nationwide Retirement Solution through the real submit-and-moderate path — four approved notes now cover the highest-traffic vendor pages (`convex/annotations.ts`, `docs/annotations.js`, `docs/app.js`, `test/feed.test.ts`).
