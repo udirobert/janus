@@ -13,3 +13,6 @@ skills-lock.json
 .env.*
 !.env.example
 .moderation-key
+
+# Local video project (HyperFrames render artifacts)
+video/

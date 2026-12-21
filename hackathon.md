@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** deepseek-v4p1-flash-1214-ultrafast (offline advisory generation via Fireworks Nexus)
 - **Started:** 2026-12-16T00:43:58Z
-- **Last updated:** 2026-12-21T04:50:00Z
+- **Last updated:** 2026-12-21T05:02:00Z
 
 ## Partner evidence
 
@@ -28,17 +28,20 @@ Built the ledger from the December 16 specification, originally for the Firework
 ### 2026-12-21 - 51cad08
 Added shareable vendor views and source checks against Chicago's row counts and update timestamps. The static site checks directly on request. The optional shared monitor records changes without replacing published figures (`docs/portal.js`, `docs/watch.js`, `convex/watch.ts`).
 
-### 2026-12-21 - working tree
-Added recovery for stalled checks and unavailable shared feeds. Tested the scheduled action in memory and kept the last good observation after failures (`convex/watch.ts`, `docs/watch.js`, `test/watch.test.ts`).
+### 2026-12-21 - f0ddb7a
+Deployed the shared monitor to production and pointed the published page at it. The cron fired on its own and stored the current portal reading; repeated identical readings store no duplicate rows. Added recovery for stalled checks and unavailable shared feeds, and a DSN that is set but malformed now logs rather than disabling reports silently (`convex/watch.ts`, `convex/sentry.ts`, `docs/watch.js`, `docs/index.html`, `test/watch.test.ts`).
 
-### 2026-12-21 - working tree (deployment)
-Deployed the shared monitor to production and pointed the published page at it. The cron fired on its own and stored the current portal reading; repeated identical readings store no duplicate rows. A DSN that is set but malformed now logs rather than disabling reports silently (`convex/sentry.ts`, `docs/index.html`, `hackathon.md`, `test/watch.test.ts`). Reader annotations add a second load-bearing use: moderated notes with reactive delivery to every open reader (`convex/annotations.ts`, `docs/annotations.js`).
-
-### 2026-12-21 - working tree (Sentry)
+### 2026-12-21 - cfd52bb
 Connected Sentry on production and added a one-shot verification action so the wiring can be checked end to end. The verification event arrived in the project as `JANUS-1` (`convex/sentry.ts`, `test/watch.test.ts`).
+
+### 2026-12-21 - b48b812
+A check that succeeds after a failed one now reports a recovery event, so the Sentry project hears about the end of an outage and stays quiet otherwise. Verified on production: a forced check stored no duplicate observation and added no issue (`convex/schema.ts`, `convex/watch.ts`, `convex/sentry.ts`, `test/watch.test.ts`).
+
+### 2026-12-21 - 903070d
+Design pass on the published ledger: editorial serif display, softer cards, hover and focus states, and reduced-motion support (`docs/styles.css`, `docs/index.html`).
 
 ### 2026-12-21 - 0d5f20d
 Added moderated reader annotations. Any reader can attach a context, correction or question note to a vendor entry; nothing is public until a moderator approves it in the key-gated console (`docs/admin.html`, unlisted). Approved notes appear in every open browser without a refresh, and the pending-queue length is public. Verified live end-to-end: a note submitted through the reader UI updated the queue count reactively, was approved in a separate browser, and appeared in the first browser without a reload. Abuse walls are structural rather than account-based: honeypot accept-and-drop, length validation, a 100-note queue cap, and moderation-gated visibility (`convex/annotations.ts`, `docs/annotations.js`, `docs/app.js`, `test/annotations.test.ts` — 11 cases).
 
-### 2026-12-21 - working tree (recovery reporting)
-A check that succeeds after a failed one now reports a recovery event, so the Sentry project hears about the end of an outage and stays quiet otherwise. Verified on production: a forced check stored no duplicate observation and added no issue (`convex/schema.ts`, `convex/watch.ts`, `convex/sentry.ts`, `test/watch.test.ts`).
+### 2026-12-21 - e08937a
+Reader notes reach the overview: approved notes and the pending-queue count load on first paint, so a visitor sees the live layer without opening a vendor (`convex/annotations.ts`, `docs/annotations.js`, `docs/app.js`, `test/feed.test.ts`).
