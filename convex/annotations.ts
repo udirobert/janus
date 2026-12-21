@@ -1,0 +1,192 @@
+import { v } from "convex/values";
+import { env, mutation, query } from "./_generated/server";
+
+/**
+ * Reader annotations — the corrections-and-context layer a static site cannot
+ * have. Anyone may write a note beside a vendor or contract; nothing becomes
+ * public until a moderator approves it, so the public record stays clean
+ * without needing accounts. Visibility is the moderation wall: the worst a
+ * spammer can do is fill a queue nobody reads.
+ *
+ * The queue itself is capped: if too many notes await review, submission
+ * closes with an honest message rather than pretending the flood was accepted.
+ */
+
+const targetType = v.union(v.literal("vendor"), v.literal("contract"));
+const kind = v.union(
+  v.literal("context"),
+  v.literal("correction"),
+  v.literal("question"),
+);
+
+const MAX_PENDING = 100;
+const MIN_BODY = 20;
+const MAX_BODY = 2000;
+const MAX_NAME = 60;
+const MAX_KEY = 200;
+
+const annotationView = v.object({
+  id: v.id("annotations"),
+  kind,
+  body: v.string(),
+  name: v.string(),
+  submittedAt: v.number(),
+});
+
+function clean(s: string): string {
+  return s.replace(/\s+/g, " ").trim();
+}
+
+/** Public: approved notes for one target, newest first. Reactive — the live moment. */
+export const listApproved = query({
+  args: { targetType, targetKey: v.string() },
+  returns: v.array(annotationView),
+  handler: async (ctx, args) => {
+    const rows = await ctx.db
+      .query("annotations")
+      .withIndex("by_target", (q) =>
+        q.eq("targetType", args.targetType).eq("targetKey", args.targetKey),
+      )
+      .collect();
+    return rows
+      .filter((r) => r.status === "approved")
+      .sort((a, b) => b.submittedAt - a.submittedAt)
+      .slice(0, 50)
+      .map((r) => ({
+        id: r._id,
+        kind: r.kind,
+        body: r.body,
+        name: r.name,
+        submittedAt: r.submittedAt,
+      }));
+  },
+});
+
+/** Public: how many notes await review — the queue is part of the public record. */
+export const pendingCount = query({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("annotations")
+      .withIndex("by_status", (q) => q.eq("status", "pending"))
+      .collect();
+    return rows.length;
+  },
+});
+
+/** Public: submit a note. It enters the review queue; it is not public yet. */
+export const submit = mutation({
+  args: {
+    targetType,
+    targetKey: v.string(),
+    targetLabel: v.string(),
+    kind,
+    body: v.string(),
+    name: v.optional(v.string()),
+    honeypot: v.optional(v.string()),
+  },
+  returns: v.union(v.literal("queued"), v.literal("full")),
+  handler: async (ctx, args) => {
+    // Bots fill hidden fields; humans never see them. Silently accept-and-drop
+    // so a bot can't tell it was filtered.
+    if (args.honeypot) return "queued";
+
+    const targetKey = clean(args.targetKey);
+    const body = args.body.trim();
+    const name = clean(args.name ?? "").slice(0, MAX_NAME) || "A reader";
+
+    if (!targetKey || targetKey.length > MAX_KEY) {
+      throw new Error("This note is not attached to a valid ledger entry.");
+    }
+    if (body.length < MIN_BODY) {
+      throw new Error(
+        `Too short to be useful — say a little more (at least ${MIN_BODY} characters).`,
+      );
+    }
+    if (body.length > MAX_BODY) {
+      throw new Error(`Too long — keep it under ${MAX_BODY} characters.`);
+    }
+
+    const pending = await ctx.db
+      .query("annotations")
+      .withIndex("by_status", (q) => q.eq("status", "pending"))
+      .collect();
+    if (pending.length >= MAX_PENDING) return "full";
+
+    await ctx.db.insert("annotations", {
+      targetType: args.targetType,
+      targetKey,
+      targetLabel: clean(args.targetLabel).slice(0, MAX_KEY) || targetKey,
+      kind: args.kind,
+      body,
+      name,
+      status: "pending",
+      submittedAt: Date.now(),
+    });
+    return "queued";
+  },
+});
+
+const pendingView = v.object({
+  id: v.id("annotations"),
+  targetType,
+  targetKey: v.string(),
+  targetLabel: v.string(),
+  kind,
+  body: v.string(),
+  name: v.string(),
+  submittedAt: v.number(),
+});
+
+function checkKey(key: string) {
+  const expected = env.JANUS_MODERATION_KEY;
+  if (!expected) throw new Error("Moderation is not configured on this deployment.");
+  if (key !== expected) throw new Error("Wrong moderation key.");
+}
+
+/** Moderation: list the queue, oldest first. Key-gated. */
+export const listPending = query({
+  args: { key: v.string() },
+  returns: v.array(pendingView),
+  handler: async (ctx, args) => {
+    checkKey(args.key);
+    const rows = await ctx.db
+      .query("annotations")
+      .withIndex("by_status", (q) => q.eq("status", "pending"))
+      .collect();
+    return rows
+      .sort((a, b) => a.submittedAt - b.submittedAt)
+      .map((r) => ({
+        id: r._id,
+        targetType: r.targetType,
+        targetKey: r.targetKey,
+        targetLabel: r.targetLabel,
+        kind: r.kind,
+        body: r.body,
+        name: r.name,
+        submittedAt: r.submittedAt,
+      }));
+  },
+});
+
+/** Moderation: approve or reject one note. Key-gated. */
+export const moderate = mutation({
+  args: {
+    key: v.string(),
+    id: v.id("annotations"),
+    decision: v.union(v.literal("approved"), v.literal("rejected")),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    checkKey(args.key);
+    const row = await ctx.db.get(args.id);
+    if (!row) throw new Error("That note no longer exists.");
+    if (row.status !== "pending") return null; // already decided — idempotent
+    await ctx.db.patch(args.id, {
+      status: args.decision,
+      moderatedAt: Date.now(),
+    });
+    return null;
+  },
+});

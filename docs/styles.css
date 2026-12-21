@@ -239,3 +239,34 @@ footer { border-top: 1px solid var(--rule); padding: 22px 32px; font-size: 12.5p
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- reader notes ---------- */
+.notes { margin-top: 28px; border-top: 1px solid #d8d2c4; padding-top: 18px; }
+.notes h4 { margin: 0 0 6px; font-size: 1.05rem; }
+.notes-queue { font-weight: normal; font-size: .82rem; color: #8a6d3b; margin-left: 6px; }
+.note { padding: 10px 0; border-bottom: 1px dotted #e2dccf; }
+.note-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.note-who { font-size: .8rem; color: #77706a; }
+.note-body { font-size: .94rem; line-height: 1.5; white-space: pre-wrap; }
+.pill-context { background: #e8eef4; color: #2c4a6b; }
+.pill-correction { background: #f6e8e4; color: #8a3b2c; }
+.pill-question { background: #f2ecda; color: #8a6d3b; }
+.notes-write { margin-top: 14px; }
+.notes-write summary { cursor: pointer; font-size: .9rem; color: #2c4a6b; }
+.notes-form { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
+.notes-form textarea, .notes-form input[type=text], .notes-form select {
+  font: inherit; padding: 7px 9px; border: 1px solid #cfc8b8; border-radius: 4px; background: #fffdf8;
+}
+.notes-kind-label { font-size: .88rem; display: flex; align-items: center; gap: 8px; }
+.notes-row { display: flex; gap: 8px; align-items: center; }
+.notes-row input { flex: 1; }
+.notes-row button {
+  font: inherit; padding: 7px 14px; border: 0; border-radius: 4px;
+  background: #1e2a38; color: #f5f1e8; cursor: pointer;
+}
+.notes-row button:disabled { opacity: .5; cursor: default; }
+.notes-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.notes-status { font-size: .85rem; color: #4a5d3a; min-height: 1.1em; margin: 0; }
+@media (max-width: 640px) {
+  .notes-row { flex-direction: column; align-items: stretch; }
+}

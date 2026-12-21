@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as annotations from "../annotations.js";
 import type * as crons from "../crons.js";
 import type * as sentry from "../sentry.js";
 import type * as watch from "../watch.js";
@@ -19,6 +20,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  annotations: typeof annotations;
   crons: typeof crons;
   sentry: typeof sentry;
   watch: typeof watch;

@@ -14,6 +14,14 @@ const pct = (x) => x == null ? "—" : (x * 100).toFixed(1) + "%";
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const cap = (s) => (s || "").toLowerCase().replace(/(?:^|\s|[\/(-])([a-z])/g, (m) => m.toUpperCase());
 
+let annotationsModule = null;
+async function mountVendorNotes(box, target) {
+  try {
+    if (!annotationsModule) annotationsModule = await import("./annotations.js");
+    await annotationsModule.mountAnnotations(box, target);
+  } catch { /* notes are optional — the static record is complete without them */ }
+}
+
 const cache = {};
 async function load(name) {
   if (!cache[name]) {
@@ -164,6 +172,7 @@ window.openVendor = async function (key) {
     box.innerHTML = `<h3>${esc(cap(idx ? idx[1] : key))}</h3>
       <p class="sub">${idx ? `${idx[4].toLocaleString()} payments · ${fmtMoneyFull(idx[2])} total · ${fmtMoneyFull(idx[3])} direct voucher` : ""}</p>
       <p class="explain">Full contract-by-contract detail is precomputed for the largest vendors; this vendor's payments are smaller in aggregate. The totals above are exact — they come from the same pipeline — and they are included in every aggregate on this site.</p>`;
+    mountVendorNotes(box, { targetType: "vendor", targetKey: key, targetLabel: idx ? cap(idx[1]) : key });
     return;
   }
   const years = Object.entries(v.years).sort();
@@ -198,6 +207,7 @@ window.openVendor = async function (key) {
     ${adv ? `<div class="advisory"><span class="tag">Advisory — model-generated, not evidence</span>
       <p>${esc(adv)}</p></div>` : ""}
     <p class="srcnote">Amounts aggregate the city's published payment rows; contract rows are the city's contract register. Vendor name variants are normalized (case, punctuation, corporate suffixes) — grouping is approximate and labeled as such.</p>`;
+  mountVendorNotes(box, { targetType: "vendor", targetKey: key, targetLabel: cap(v.display) });
   box.scrollIntoView({ behavior: "smooth", block: "start" });
 };
 

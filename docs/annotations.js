@@ -1,0 +1,147 @@
+/**
+ * Janus reader notes — the moderated annotations layer.
+ *
+ * Readers add context, corrections, or questions beside a ledger entry.
+ * Nothing is public until a moderator approves it; the queue length is itself
+ * public. Everything degrades silently: without a configured Convex deployment
+ * the section simply never appears, and the static mirror stays complete.
+ *
+ * The live moment is reactive by construction — approve a note in the
+ * moderation queue and it appears in every open browser without a refresh.
+ */
+
+const CONVEX_BUNDLE = "https://cdn.jsdelivr.net/npm/convex@1.52.0/dist/browser.bundle.js";
+const CONVEX_BUNDLE_INTEGRITY = "sha384-iByzafxfKX+f354s/rkxnJ6jufud6PmlO/0W0S66fQGke5NqUTgWo5aKokJGoQmr";
+const CONNECT_TIMEOUT_MS = 10_000;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmtTime = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium" });
+
+const KIND_LABEL = { context: "Context", correction: "Correction", question: "Question" };
+
+let clientPromise = null;
+// Only one vendor detail is visible at a time; re-rendering wipes the DOM but
+// not the client's subscriptions, so every mount retires the previous ones.
+let activeSubs = [];
+
+/** Load the Convex browser bundle once, or null when unconfigured/unreachable. */
+function getClient() {
+  if (clientPromise) return clientPromise;
+  clientPromise = (async () => {
+    const url = document.querySelector('meta[name="janus-convex-url"]')?.content?.trim();
+    if (!url) return null;
+    try {
+      await Promise.race([
+        new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = CONVEX_BUNDLE;
+          s.integrity = CONVEX_BUNDLE_INTEGRITY;
+          s.crossOrigin = "anonymous";
+          s.onload = resolve;
+          s.onerror = () => reject(new Error("bundle failed to load"));
+          document.head.appendChild(s);
+        }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("timed out")), CONNECT_TIMEOUT_MS)),
+      ]);
+      return new window.convex.ConvexClient(url);
+    } catch {
+      return null;
+    }
+  })();
+  return clientPromise;
+}
+
+/**
+ * Mount the reader-notes section inside a vendor detail container.
+ * @param {HTMLElement} anchor element after which the section is inserted
+ * @param {{targetType:string, targetKey:string, targetLabel:string}} target
+ */
+export async function mountAnnotations(anchor, target) {
+  const client = await getClient();
+  if (!client || !anchor.isConnected) return; // static mirror stays pure
+
+  for (const u of activeSubs) { try { u(); } catch { /* already closed */ } }
+  activeSubs = [];
+
+  const section = document.createElement("section");
+  section.className = "notes";
+  section.innerHTML = `
+    <h4>Reader notes <span class="notes-queue" title="Notes awaiting moderation"></span></h4>
+    <p class="explain">Readers add context, corrections and questions beside this entry. Nothing
+      appears here until a moderator approves it — the queue is public, the record stays clean.</p>
+    <div class="notes-list"><p class="explain">Loading notes…</p></div>
+    <details class="notes-write">
+      <summary>Add a note</summary>
+      <form class="notes-form">
+        <label class="notes-kind-label">This is a
+          <select name="kind">
+            <option value="context">context</option>
+            <option value="correction">correction</option>
+            <option value="question">question</option>
+          </select>
+        </label>
+        <textarea name="body" rows="4" maxlength="2000" required
+          placeholder="What should a reader know about this entry? Sources help. 20 characters minimum."></textarea>
+        <div class="notes-row">
+          <input name="name" type="text" maxlength="60" placeholder="Name (optional)" autocomplete="off" />
+          <input name="hp" type="text" class="notes-hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <button type="submit">Submit for review</button>
+        </div>
+        <p class="notes-status" role="status"></p>
+      </form>
+    </details>`;
+  anchor.insertAdjacentElement("beforeend", section);
+
+  const listEl = section.querySelector(".notes-list");
+  const queueEl = section.querySelector(".notes-queue");
+
+  const renderNotes = (notes) => {
+    listEl.innerHTML = notes.length
+      ? notes.map((n) => `
+        <div class="note">
+          <div class="note-head"><span class="pill pill-${esc(n.kind)}">${esc(KIND_LABEL[n.kind] || n.kind)}</span>
+            <span class="note-who">${esc(n.name)} · ${esc(fmtTime(n.submittedAt))}</span></div>
+          <div class="note-body">${esc(n.body)}</div>
+        </div>`).join("")
+      : `<p class="explain">No reader notes yet.</p>`;
+  };
+
+  activeSubs.push(client.onUpdate("annotations:listApproved",
+    { targetType: target.targetType, targetKey: target.targetKey },
+    (notes) => { if (listEl.isConnected) renderNotes(notes); },
+    () => { if (listEl.isConnected) listEl.innerHTML = `<p class="explain">Notes feed disconnected.</p>`; }));
+
+  activeSubs.push(client.onUpdate("annotations:pendingCount", {},
+    (n) => { if (queueEl.isConnected) queueEl.textContent = n > 0 ? `· ${n} awaiting review` : ""; },
+    () => {}));
+
+  const form = section.querySelector("form");
+  const status = section.querySelector(".notes-status");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector("button");
+    btn.disabled = true;
+    status.textContent = "";
+    try {
+      const r = await client.mutation("annotations:submit", {
+        targetType: target.targetType,
+        targetKey: target.targetKey,
+        targetLabel: target.targetLabel,
+        kind: form.kind.value,
+        body: form.body.value,
+        name: form.name.value || undefined,
+        honeypot: form.hp.value || undefined,
+      });
+      if (r === "full") {
+        status.textContent = "The review queue is full right now — please try again later.";
+      } else {
+        status.textContent = "In the review queue. The ledger is moderated: nothing appears until a moderator approves it.";
+        form.reset();
+      }
+    } catch (err) {
+      status.textContent = err.message?.replace(/^\[.*?\]\s*/, "") || "Submission failed — try again.";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}

@@ -22,4 +22,19 @@ export default defineSchema({
     contracts: sourceReading,
     payments: sourceReading,
   }).index("by_checkedAt", ["checkedAt"]),
+
+  // Reader annotations — moderated context/correction notes beside ledger entries.
+  annotations: defineTable({
+    targetType: v.union(v.literal("vendor"), v.literal("contract")),
+    targetKey: v.string(),
+    targetLabel: v.string(),
+    kind: v.union(v.literal("context"), v.literal("correction"), v.literal("question")),
+    body: v.string(),
+    name: v.string(),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    submittedAt: v.number(),
+    moderatedAt: v.optional(v.number()),
+  })
+    .index("by_target", ["targetType", "targetKey"])
+    .index("by_status", ["status"]),
 });

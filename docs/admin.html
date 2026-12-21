@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Janus — moderation</title>
+<meta name="janus-convex-url" content="https://enduring-cobra-684.eu-west-1.convex.cloud" />
+<link rel="stylesheet" href="styles.css" />
+<style>
+  .mod-wrap { max-width: 760px; margin: 40px auto; padding: 0 20px; }
+  .mod-item { border: 1px solid #d8d2c4; border-radius: 6px; padding: 14px 16px; margin-bottom: 14px; background: #fffdf8; }
+  .mod-meta { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; font-size: .85rem; color: #77706a; }
+  .mod-target a { color: #2c4a6b; }
+  .mod-body { margin: 8px 0 12px; line-height: 1.5; white-space: pre-wrap; }
+  .mod-actions { display: flex; gap: 8px; }
+  .mod-actions button { font: inherit; padding: 6px 14px; border-radius: 4px; cursor: pointer; border: 1px solid #cfc8b8; }
+  .mod-approve { background: #2c4a2e; color: #f5f1e8; border-color: #2c4a2e !important; }
+  .mod-reject { background: transparent; color: #8a3b2c; }
+  .mod-keyrow { display: flex; gap: 8px; margin: 18px 0 26px; }
+  .mod-keyrow input { flex: 1; font: inherit; padding: 8px 10px; border: 1px solid #cfc8b8; border-radius: 4px; }
+  .mod-keyrow button { font: inherit; padding: 8px 16px; border: 0; border-radius: 4px; background: #1e2a38; color: #f5f1e8; cursor: pointer; }
+  .mod-status { font-size: .88rem; color: #77706a; margin-bottom: 18px; }
+  .mod-empty { color: #77706a; font-style: italic; }
+</style>
+</head>
+<body>
+<div class="mod-wrap">
+  <h1>Janus — moderation queue</h1>
+  <p class="explain">Unlisted reviewer console. Nothing a reader submits is public until it is approved here.</p>
+  <div class="mod-keyrow">
+    <input id="key" type="password" placeholder="Moderation key" autocomplete="off" />
+    <button id="connect">Open queue</button>
+  </div>
+  <p class="mod-status" id="status">Enter the moderation key.</p>
+  <div id="queue"></div>
+</div>
+<script>
+"use strict";
+const CONVEX_BUNDLE = "https://cdn.jsdelivr.net/npm/convex@1.52.0/dist/browser.bundle.js";
+const CONVEX_BUNDLE_INTEGRITY = "sha384-iByzafxfKX+f354s/rkxnJ6jufud6PmlO/0W0S66fQGke5NqUTgWo5aKokJGoQmr";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmtTime = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const KIND_LABEL = { context: "Context", correction: "Correction", question: "Question" };
+
+const keyInput = document.getElementById("key");
+const statusEl = document.getElementById("status");
+const queueEl = document.getElementById("queue");
+let client = null;
+
+keyInput.value = sessionStorage.getItem("janus-mod-key") || "";
+
+async function loadClient() {
+  if (client) return client;
+  await new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = CONVEX_BUNDLE;
+    s.integrity = CONVEX_BUNDLE_INTEGRITY;
+    s.crossOrigin = "anonymous";
+    s.onload = resolve;
+    s.onerror = () => reject(new Error("Convex client failed to load"));
+    document.head.appendChild(s);
+  });
+  client = new window.convex.ConvexClient(document.querySelector('meta[name="janus-convex-url"]').content.trim());
+  return client;
+}
+
+function targetLink(item) {
+  if (item.targetType === "vendor") {
+    return `<a href="index.html#vendors/${encodeURIComponent(item.targetKey)}" target="_blank" rel="noopener">${esc(item.targetLabel)}</a>`;
+  }
+  return esc(item.targetLabel);
+}
+
+function render(items) {
+  if (!items.length) {
+    queueEl.innerHTML = `<p class="mod-empty">The queue is empty.</p>`;
+    return;
+  }
+  queueEl.innerHTML = items.map((it) => `
+    <div class="mod-item" data-id="${it.id}">
+      <div class="mod-meta">
+        <span class="pill pill-${esc(it.kind)}">${esc(KIND_LABEL[it.kind] || it.kind)}</span>
+        <span class="mod-target">${targetLink(it)}</span>
+        <span>${esc(it.name)} · ${esc(fmtTime(it.submittedAt))}</span>
+      </div>
+      <div class="mod-body">${esc(it.body)}</div>
+      <div class="mod-actions">
+        <button class="mod-approve" data-decision="approved">Approve</button>
+        <button class="mod-reject" data-decision="rejected">Reject</button>
+      </div>
+    </div>`).join("");
+}
+
+async function openQueue() {
+  const key = keyInput.value.trim();
+  if (!key) { statusEl.textContent = "Enter the moderation key."; return; }
+  sessionStorage.setItem("janus-mod-key", key);
+  statusEl.textContent = "Connecting…";
+  try {
+    const c = await loadClient();
+    c.onUpdate("annotations:listPending", { key }, (items) => {
+      statusEl.textContent = `${items.length} note${items.length === 1 ? "" : "s"} awaiting review — live.`;
+      render(items);
+    }, () => {
+      statusEl.textContent = "Queue subscription failed — wrong key, or the feed is unreachable.";
+      queueEl.innerHTML = "";
+    });
+  } catch (e) {
+    statusEl.textContent = "Could not connect: " + e.message;
+  }
+}
+
+document.getElementById("connect").addEventListener("click", openQueue);
+keyInput.addEventListener("keydown", (e) => { if (e.key === "Enter") openQueue(); });
+
+queueEl.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-decision]");
+  if (!btn) return;
+  const item = btn.closest(".mod-item");
+  const key = sessionStorage.getItem("janus-mod-key") || "";
+  btn.disabled = true;
+  try {
+    await client.mutation("annotations:moderate", {
+      key, id: item.dataset.id, decision: btn.dataset.decision,
+    });
+    statusEl.textContent = `Note ${btn.dataset.decision}. The queue updates live.`;
+  } catch (err) {
+    btn.disabled = false;
+    statusEl.textContent = "Moderation failed: " + (err.message || "").replace(/^\[.*?\]\s*/, "");
+  }
+});
+
+if (keyInput.value) openQueue();
+</script>
+</body>
+</html>
