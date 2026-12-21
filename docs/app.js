@@ -66,14 +66,19 @@ async function renderOverview() {
   document.getElementById("h-dvdollars").textContent = fmtMoney(t.dv);
   document.getElementById("h-dvshare").textContent = pct(t.dv_share);
 
+  const era = s.years.filter(y => +y.year >= 2022);
+  const eraTotal = era.reduce((a, y) => a + y.total, 0);
+  const eraDv = era.reduce((a, y) => a + y.dv, 0);
+  const eraCount = era.reduce((a, y) => a + y.count, 0);
+  const eraDvCount = era.reduce((a, y) => a + y.dv_count, 0);
   const cards = [
-    [fmtMoney(t.total), "total payments traced"],
+    [pct(eraDv / eraTotal), "of 2022–2026 payment dollars are direct voucher"],
+    [fmtMoney(eraDv), "uncontracted dollars since 2022"],
+    [pct(eraDvCount / eraCount), "of 2022–2026 transactions are DV"],
+    [fmtMoney(t.total), "total payments traced, all years"],
     [t.payments_count.toLocaleString(), "payment records"],
     [s.contract_count.toLocaleString(), "contracts on file"],
     [(s.vendor_count || 0).toLocaleString(), "vendors paid"],
-    [pct(t.dv_count_share), "of transactions are direct voucher"],
-    [pct(t.dv_share), "of dollars are direct voucher"],
-    [fmtMoney(t.contracted), "tied to a contract number"],
     [fmtMoney(t.unmatched), "contract number given but not found"],
   ];
   document.getElementById("statgrid").innerHTML = cards.map(c =>
@@ -90,7 +95,8 @@ async function renderOverview() {
         <div class="dv" style="left:${w - dvW}%;width:${dvW}%"></div>
       </div>
       <div class="nums">${fmtMoney(y.total)} · DV ${pct(y.dv_share)}</div></div>`;
-  }).join("") + `<p class="srcnote">Blue: payments tied to a contract number. Ochre: direct voucher. Bar width scales to the year's total.</p>`;
+  }).join("") + `<p class="srcnote">Blue: payments tied to a contract number. Ochre: direct voucher. Bar width scales to the year's total.</p>` +
+    `<p class="caveat-banner" style="margin-top:14px"><strong>The era break matters.</strong> Before 2022 this payment extract is sparse — a few thousand rows a year, not full coverage — and the DV marker barely appears. From 2022 the record is dense, and 42–46% of payment <em>dollars</em> every year are direct voucher. Either the city's payment practice or its recordkeeping changed; the data cannot say which. The recent full-coverage years are the honest read.</p>`;
 
   injectOverviewAdvisory();
   document.getElementById("srcnote").innerHTML =
@@ -215,6 +221,7 @@ async function renderMethod() {
     </table></div>
     <h3>Caveats we do not hide</h3>
     <ul>
+      <li><strong>The eras are not comparable.</strong> Before 2022 the payment extract is sparse (a few thousand rows a year — implausibly low for a city this size) and the DV marker barely appears; 2002 carries an anomalous bulk block of year-precision rows. From 2022 the record is dense. Either payment practice or recordkeeping changed — most plausibly a financial-system migration — and the dataset itself cannot say which. Era-specific reads are always labeled with their years.</li>
       <li><strong>DV is not wrongdoing.</strong> Direct vouchers are a legitimate payment instrument — small one-off purchases, emergency payments, refunds, delegate-agency pass-throughs. What Janus shows is the shape of the record, not a verdict.</li>
       <li><strong>Vendor grouping is approximate.</strong> Names are normalized for case, punctuation and corporate suffixes. Two spellings of one vendor merge; occasionally two vendors may share a normalized key.</li>
       <li><strong>Dates are uneven.</strong> Many rows carry only a year. We never invent a day — year-precision dates are labeled wherever shown.</li>

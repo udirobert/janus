@@ -9,12 +9,15 @@ Required line is in section 4 verbatim.
 > The other is every payment the city makes — half a million rows, $122 billion dollars.
 > Nobody joins them. The city itself doesn't publish the join.
 >
-> When you do join them, you find this: **48% of all payment transactions carry no contract
-> number at all.** They're marked DV — direct voucher. That's $21.8 billion dollars of
-> uncontracted spending, sitting in plain sight in public data nobody had put together.
+> When you do join them, two things fall out. First: **since 2022, more than forty cents
+> of every payment dollar — $21.8 billion — carries no contract number at all.** They're
+> marked DV, direct voucher. Second — and nobody expected this — the DV marker barely
+> exists in the record before 2022. Either the city's payment practice changed, or its
+> bookkeeping did. The data can't say which, and Janus says so on the page.
 >
-> Important: DV doesn't mean corruption. It's often legitimate. But you can't even *ask*
-> the question until someone faces the two datasets at each other. That's Janus.
+> Important: DV doesn't mean corruption. It's often legitimate — pension contributions,
+> insurance, small one-off purchases. But you can't even *ask* the question until someone
+> faces the two datasets at each other. That's Janus.
 
 ## 2. What I built + how Nexus was used (0:50–1:50)
 
@@ -34,7 +37,7 @@ Required line is in section 4 verbatim.
 
 Do these in order, narrating lightly:
 
-1. Open the overview page. Point at the two hero numbers: 48.4% of transactions, $21.8B.
+1. Open the overview page. Point at the hero numbers, then the year chart: 'watch the ochre appear in 2022 — the era break is the story.'
 2. Scroll the year-by-year chart — the blue/ochre split. "Blue is contracted, ochre is uncontracted."
 3. Click **Uncontracted** — top DV vendors. "These are the vendors receiving the most
    uncontracted money. Again — a category, not an accusation."
