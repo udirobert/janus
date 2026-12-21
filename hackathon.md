@@ -2,18 +2,18 @@
 
 - **Project:** Janus
 - **Event:** Build Break
-- **What it does:** Joins Chicago payments to contract records and checks whether the source datasets have changed since the snapshot was built.
+- **What it does:** Joins Chicago's payment record to its contract register, watches the source datasets for republished data on a schedule, and carries moderated reader annotations that reach every open browser in realtime.
 - **Live app:** https://udirobert.github.io/janus/
 - **Repo:** https://github.com/udirobert/janus
 - **Frontend:** Other
-- **Convex deployment:** enduring-cobra-684 (production, `ungethe:janus`)
+- **Convex deployment:** https://enduring-cobra-684.eu-west-1.convex.cloud
 - **Components:** none
 - **Partner stack:** convex, sentry
 - **Convex features:** schema, indexes, realtime queries, mutations, actions, scheduled functions, crons, typed env config
 - **Auth:** none
 - **AI models:** deepseek-v4p1-flash-1214-ultrafast (offline advisory generation via Fireworks Nexus)
 - **Started:** 2026-12-16T00:43:58Z
-- **Last updated:** 2026-12-21T04:30:00Z
+- **Last updated:** 2026-12-21T04:50:00Z
 
 ## Partner evidence
 
