@@ -1,10 +1,14 @@
 # Submission checklist — deadline 04:59 UTC
 
-## 180-character overview (paste-ready)
+## 180-character overview (paste-ready, 175 chars)
 
-Janus joins Chicago's contract register to its payment record: 48% of payment transactions — $21.8B — carry no contract at all. Both faces of public money, one evidence ledger.
+Civic evidence ledger joining Chicago's contract register to its payment record: 42-46% of payment dollars since 2022 carry no contract. For journalists, watchdogs, residents.
 
-(176 chars — under the 180 limit)
+## Builder + track info (form fields)
+
+- Track: **Indie** · Model category: **Open + closed** (as registered)
+- Coding agents: Devin (pipeline + frontend) and Claude Code routed through Fireworks Nexus (`pipeline/check.py`); disclose both — README already does
+- Models used in-product: `auto` routed to `deepseek-v4p1-flash-1214-ultrafast` / `glm-5p3-flash` (open weights)
 
 ## User actions, in order
 
