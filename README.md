@@ -6,7 +6,7 @@ Janus joins two datasets the City of Chicago publishes separately — its **cont
 
 The headline findings, computed mechanically from the city's own fields:
 
-- **in the full-coverage era (2022–2026), 42–46% of payment *dollars* every year are direct voucher** — no contract number at all. That is **$21.8 billion since 2022**
+- **in the dense era (2022–2026), 41.4–46.3% of payment *dollars* every year are direct voucher** — no contract number at all. That is **$21.8 billion since 2022**
 - across the whole record, 48.4% of payment transactions are marked `DV`; 17.8% of all dollars traced
 - $100.5 billion *is* tied to a contract number found in the register
 - only 457 payments cite a contract number missing from the register
@@ -36,6 +36,15 @@ Data sources (free, no key, City of Chicago Socrata API):
 
 - Contracts: `data.cityofchicago.org` dataset [`rsxa-ify5`](https://data.cityofchicago.org/resource/rsxa-ify5.json) — updated daily
 - Payments: dataset [`s4vu-giwb`](https://data.cityofchicago.org/resource/s4vu-giwb.json) — updated daily
+
+## Source watch (freshness monitor)
+
+The overview has a **Source watch** panel: it compares the two live Chicago datasets against the snapshot this ledger was built from (row counts + dataset update timestamps), so a reader can see whether the source has moved since the published figures were computed. It does not re-analyze anything and never overwrites the static figures.
+
+- **Static (default):** press *Check now* and the page reads the city's public Socrata API once, directly from your browser. Nothing leaves the page until you press it; no account, no tracking.
+- **Shared feed (optional):** the repo includes a small Convex backend (`convex/`) that runs the same read on a 6-hour cron and a globally throttled *Check now* (one request per 5 minutes across all visitors). To enable it, deploy `convex/` to your own Convex deployment and set `<meta name="janus-convex-url" content="https://YOUR-DEPLOYMENT.convex.cloud">` in `docs/index.html`. When unset, no Convex code or SDK loads.
+- **Optional error reporting:** if `SENTRY_DSN` is set as an environment variable on the Convex deployment, a failed scheduled check posts one sanitized error event ("Chicago source check failed") to Sentry — no request data, no DSN in the client, no user data. Unset = disabled.
+- **Local run / checks:** `npm install && npm test` (vitest + convex-test, fully in-memory), `npm run typecheck`, `python3 pipeline/check.py`. Serve the site with `python3 -m http.server -d docs 8080`. No deployment is required for any of this.
 
 ## How Fireworks Nexus was used
 

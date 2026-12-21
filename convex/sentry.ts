@@ -1,0 +1,69 @@
+/**
+ * Best-effort, backend-only failure signal to Sentry — no SDK, no sessions,
+ * no user data, nothing from the request. One sanitized static event per
+ * failed scheduled source check, delivered over Sentry's documented HTTPS
+ * envelope ingestion endpoint. Disabled entirely when SENTRY_DSN is unset.
+ *
+ * DSN shape accepted: https://<32-hex public key>@<host>.ingest[.region].sentry.io/<numeric project id>
+ * Anything else is ignored rather than trusted.
+ */
+
+const DSN_HOST = /^[a-z0-9-]+\.ingest(?:\.[a-z0-9-]+)?\.sentry\.io$/;
+const PUBLIC_KEY = /^[0-9a-f]{32}$/i;
+const TIMEOUT_MS = 5_000;
+
+export function parseDsn(dsn: string | undefined):
+  | { endpoint: string; key: string }
+  | null {
+  if (!dsn) return null;
+  let url: URL;
+  try {
+    url = new URL(dsn);
+  } catch {
+    return null;
+  }
+  const project = url.pathname.replace(/\//g, "");
+  if (
+    url.protocol !== "https:" ||
+    !DSN_HOST.test(url.hostname) ||
+    !PUBLIC_KEY.test(url.username) ||
+    !/^\d+$/.test(project)
+  ) {
+    return null;
+  }
+  return {
+    key: url.username,
+    endpoint: `${url.origin}/api/${project}/envelope/?sentry_version=7&sentry_client=janus-watch%2F1.0&sentry_key=${url.username}`,
+  };
+}
+
+/** Fire-and-forget: resolves false instead of throwing on any failure. */
+export async function reportCheckFailure(dsn?: string): Promise<boolean> {
+  const parsed = parseDsn(dsn ?? process.env.SENTRY_DSN);
+  if (!parsed) return false;
+  const eventId = crypto.randomUUID().replace(/-/g, "");
+  const envelope = [
+    JSON.stringify({ event_id: eventId, sent_at: new Date().toISOString() }),
+    JSON.stringify({ type: "event", content_type: "application/json" }),
+    JSON.stringify({
+      event_id: eventId,
+      message: "Chicago source check failed",
+      level: "error",
+      platform: "other",
+      timestamp: Date.now() / 1000,
+    }),
+  ].join("\n");
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const res = await fetch(parsed.endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-sentry-envelope" },
+      body: envelope,
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
