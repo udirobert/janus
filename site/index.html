@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Janus — Chicago's payments, faced with their contracts</title>
+<meta name="description" content="Every dollar Chicago pays out, tied to the contract behind it — and the half of payment transactions that carry no contract at all.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="janus-mark" aria-hidden="true">◐</span>
+    <div>
+      <h1>Janus</h1>
+      <p class="tagline">Chicago's payments, faced with their contracts.</p>
+    </div>
+  </div>
+  <nav id="nav">
+    <a href="#overview" data-view="overview">Overview</a>
+    <a href="#uncontracted" data-view="uncontracted">Uncontracted</a>
+    <a href="#vendors" data-view="vendors">Vendors</a>
+    <a href="#departments" data-view="departments">Departments</a>
+    <a href="#awards" data-view="awards">Awards</a>
+    <a href="#method" data-view="method">Method</a>
+  </nav>
+</header>
+
+<main>
+  <section id="view-overview" class="view">
+    <div class="hero">
+      <div class="hero-stat">
+        <div class="big" id="h-dvcount">—</div>
+        <div class="label">of payment transactions carry <strong>no contract number</strong> — marked <code>DV</code>, direct voucher</div>
+      </div>
+      <div class="hero-face">◑</div>
+      <div class="hero-stat">
+        <div class="big" id="h-dvdollars">—</div>
+        <div class="label">in direct-voucher payments across the record — <span id="h-dvshare">—</span> of dollars traced</div>
+      </div>
+    </div>
+    <p class="caveat-banner"><strong>Read this first:</strong> a direct voucher is not evidence of impropriety. Many small, one-off, emergency or delegated payments are legitimately made without a contract. Janus shows the record — it does not accuse.</p>
+    <div class="statgrid" id="statgrid"></div>
+    <h2>Year by year <span class="h2note">share of payment dollars with no contract behind them</span></h2>
+    <div id="yearly"></div>
+    <p class="srcnote" id="srcnote"></p>
+  </section>
+
+  <section id="view-uncontracted" class="view hidden">
+    <h2>Uncontracted spend</h2>
+    <p class="explain">Payments marked <code>DV</code> carry no contract number. These are the vendors receiving the most uncontracted money, and the largest single uncontracted payments in the record. Classification is mechanical: it reads the city's own field, nothing more.</p>
+    <div class="cols">
+      <div>
+        <h3>Largest direct-voucher totals by vendor</h3>
+        <table id="dv-vendors"><thead><tr><th>Vendor</th><th class="num">Direct-voucher total</th><th class="num">Share of their payments</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div>
+        <h3>Largest single uncontracted payments</h3>
+        <table id="dv-payments"><thead><tr><th>Vendor</th><th class="num">Amount</th><th>Date</th><th>Department</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-vendors" class="view hidden">
+    <h2>Vendor explorer</h2>
+    <p class="explain">Every vendor in the payment record. Search, then open one to see both faces: the contracts awarded and the payments received.</p>
+    <input id="vsearch" type="search" placeholder="Search vendors — try a name you know" autocomplete="off">
+    <div id="vresults"></div>
+    <div id="vdetail" class="hidden"></div>
+  </section>
+
+  <section id="view-departments" class="view hidden">
+    <h2>Departments</h2>
+    <p class="explain">Payments grouped by the department named on the voucher. Many payments are unattributed in the source data — that absence is itself part of the record.</p>
+    <table id="depttable"><thead><tr><th>Department</th><th class="num">Total paid</th><th class="num">Direct voucher</th><th class="num">DV share</th><th class="num">Payments</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section id="view-awards" class="view hidden">
+    <h2>Recent contract awards</h2>
+    <p class="explain">The other face: contracts as the city approves them. Each payment in the record should trace back to one of these — or be visibly without one.</p>
+    <table id="awardtable"><thead><tr><th>Approved</th><th>Contract</th><th>Vendor</th><th>Department</th><th class="num">Award</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section id="view-method" class="view hidden">
+    <h2>Method &amp; evidence</h2>
+    <div id="method-body"></div>
+  </section>
+</main>
+
+<footer>
+  <p><strong>Janus</strong> — an evidence ledger for Chicago public spending. Built in the open for the Fireworks Ultra-fast Buildathon. Deterministic data first; anything model-generated is labeled advisory.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

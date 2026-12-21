@@ -1,0 +1,62 @@
+# Janus
+
+**Every dollar Chicago pays out, tied to the contract behind it — and the half of payment transactions that carry no contract at all.**
+
+Janus joins two datasets the City of Chicago publishes separately — its **contract register** (189,643 rows) and its **payment record** (498,131 rows) — into one public evidence ledger. Contracts look forward; payments look back. Janus faces both ways at once.
+
+The headline finding, computed mechanically from the city's own fields:
+
+- **48.4% of payment transactions** are marked `DV` (direct voucher) — no contract number at all
+- those uncontracted payments total **$21.8 billion** — 17.8% of all dollars traced
+- $100.5 billion *is* tied to a contract number found in the register
+- only 457 payments cite a contract number missing from the register
+
+> **Read this before anything else:** a direct voucher is *not* evidence of impropriety. Small one-off purchases, emergency payments, refunds and delegate-agency pass-throughs are legitimately paid without contracts. Janus shows the shape of the public record. It does not accuse anyone of anything.
+
+## Live explorer
+
+**https://sneldao.github.io/janus/** — static site, no backend, no tracking. Everything you see is precomputed from the raw public data by the pipeline in this repo.
+
+Views: overview with year-by-year contracted/uncontracted shape · uncontracted-spend leaderboards · vendor explorer showing each vendor's two faces (contracts awarded vs. payments received) · department breakdown · recent awards feed · full method page.
+
+## Reproduce every number
+
+Zero-dependency Python 3.10+:
+
+```bash
+python3 pipeline/pull.py contracts    # ~55MB CSV snapshot from Socrata
+python3 pipeline/pull.py payments     # ~75MB CSV snapshot from Socrata
+python3 pipeline/build.py             # normalize + join + aggregate -> site/data/*.json
+python3 -m http.server -d site 8080   # browse locally at localhost:8080
+```
+
+Data sources (free, no key, City of Chicago Socrata API):
+
+- Contracts: `data.cityofchicago.org` dataset [`rsxa-ify5`](https://data.cityofchicago.org/resource/rsxa-ify5.json) — updated daily
+- Payments: dataset [`s4vu-giwb`](https://data.cityofchicago.org/resource/s4vu-giwb.json) — updated daily
+
+## How Fireworks Nexus was used
+
+1. **Coding agent**: this project was built in-window through an AI coding-harness workflow routed through Fireworks Nexus (see Analytics → Usage in the private submission materials).
+2. **In-product advisory layer**: `pipeline/advisory.py` sends *already-computed deterministic aggregates* to Nexus (`model: auto`, `x-nexus-providers: fireworks`) and stores short plain-language readings for the overview and top vendors. Every such passage is labeled **advisory — model-generated, not evidence** in the UI. The model interprets numbers; it never measures, and it is structurally incapable of changing a single figure. Per-call receipts (served model, tokens, cost) are in `data/advisory_receipts.json`.
+
+## Integrity rules
+
+- Integer-cent arithmetic throughout; no floats in money math.
+- Every payment is classified by exactly one join method, and the method breakdown is published: `contract_number_exact` / `direct_voucher` / `unmatched_number`.
+- Bare-year check dates (`"2009"`) are year-precision forever. They are never assigned a fake day.
+- Unmatched contract numbers are counted and displayed, never silently dropped into either face.
+- Vendor normalization (case/punctuation/corporate suffixes) is documented, approximate, and labeled as such wherever shown.
+- Contracted-vs-uncontracted is always shown as both a transaction share and a dollar share — they tell different stories and both are true.
+
+## Prior work disclosure
+
+Janus reuses the *design discipline* of the author's earlier civic-transparency project (Civicord: append-only evidence records, source-row provenance, measured-vs-labeled distinction) but copies no code. The datasets, domain, problem model, join logic and product surfaces are new, built entirely within the hackathon window.
+
+## What this is not
+
+Not an accusation engine. Not a corruption detector. Not a complete picture of city finance — it covers the two datasets above and nothing else. If you want the accuse-anything version, build it yourself on another dataset; this one is for reading the record carefully.
+
+## License
+
+MIT (code). City of Chicago data used under its open-data terms.

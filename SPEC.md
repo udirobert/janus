@@ -1,6 +1,6 @@
-# CivicLedger — Fireworks Ultra-fast Buildathon entry
+# Janus — Fireworks Ultra-fast Buildathon entry
 
-Working title: **CivicLedger** (changeable). Concept: *Every dollar Chicago
+Working title: **Janus** (changeable). Concept: *Every dollar Chicago
 pays out, tied to the contract it came from — and the half that isn't.*
 
 - Event: Fireworks Ultra-fast Buildathon, Dec 14–20 2026, submissions due
@@ -17,7 +17,7 @@ Chosen from `~/Dev` candidates (see session notes): civicord's architecture is
 region-agnostic and its evidence/diff/ledger core is reusable, but a straight
 port would read as derivative. This keeps the machinery and changes the
 question: civicord answers *"what did they publish, and what changed?"*;
-CivicLedger answers *"who got paid, under what contract, and what isn't
+Janus answers *"who got paid, under what contract, and what isn't
 tied to any contract at all?"*
 
 The differentiator found in data research (2026-12-16): ~51% of Chicago
@@ -67,7 +67,7 @@ Both on `data.cityofchicago.org` (Socrata, free, no key, JSON API):
 Reuse civicord's *design*, not its code:
 
 ```
-civicledger/
+janus/
   ingest/            # Socrata pollers (contracts, payments); incremental by
                      # approval_date / check_date; raw JSONL snapshots kept
   normalize/         # date parser, vendor canonicalizer, contract-number
@@ -122,7 +122,7 @@ Key invariants (borrowed from civicord/tieout discipline):
 - `ledger/` + `evidence/` concepts mirror civicord's `sources`/`changes`
   model — evaluate whether a shared evidence package is worth extracting.
 - Product could become `products/civicord` dataset family #2 ("public
-  finance") or stand alone as `products/civicledger` — decide after
+  finance") or stand alone as `products/janus` — decide after
   judging/feedback.
 
 ## Risks

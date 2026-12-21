@@ -1,0 +1,218 @@
+/* Janus static frontend — all data precomputed, loaded lazily per view. */
+"use strict";
+
+const fmtMoney = (n) => {
+  if (n == null) return "—";
+  const abs = Math.abs(n);
+  if (abs >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+  if (abs >= 1e6) return "$" + (n / 1e6).toFixed(1) + "M";
+  if (abs >= 1e3) return "$" + (n / 1e3).toFixed(0) + "K";
+  return "$" + n.toFixed(2);
+};
+const fmtMoneyFull = (n) => n == null ? "—" : "$" + n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+const pct = (x) => x == null ? "—" : (x * 100).toFixed(1) + "%";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const cap = (s) => (s || "").toLowerCase().replace(/(?:^|\s|[\/(])([a-z])/g, (m) => m.toUpperCase());
+
+const cache = {};
+async function load(name) {
+  if (!cache[name]) {
+    const r = await fetch("data/" + name);
+    if (!r.ok) throw new Error("missing " + name);
+    cache[name] = await r.json();
+  }
+  return cache[name];
+}
+
+let ADVISORY = {};
+fetch("data/advisory.json").then(r => r.ok ? r.json() : {}).then(j => { ADVISORY = j.items || {}; if (location.hash.includes("vendors")) renderVendors(); }).catch(() => {});
+
+/* ---------- router ---------- */
+const views = ["overview", "uncontracted", "vendors", "departments", "awards", "method"];
+let loaded = {};
+function route() {
+  const h = (location.hash || "#overview").slice(1).split("/")[0] || "overview";
+  const v = views.includes(h) ? h : "overview";
+  views.forEach(name => {
+    document.getElementById("view-" + name).classList.toggle("hidden", name !== v);
+  });
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", a.dataset.view === v));
+  if (!loaded[v]) {
+    loaded[v] = true;
+    ({ overview: renderOverview, uncontracted: renderUncontracted, vendors: renderVendors,
+       departments: renderDepartments, awards: renderAwards, method: renderMethod })[v]();
+  }
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+
+/* ---------- overview ---------- */
+async function renderOverview() {
+  const s = await load("stats.json");
+  const t = s.totals;
+  document.getElementById("h-dvcount").textContent = pct(t.dv_count_share) + "";
+  document.getElementById("h-dvdollars").textContent = fmtMoney(t.dv);
+  document.getElementById("h-dvshare").textContent = pct(t.dv_share);
+
+  const cards = [
+    [fmtMoney(t.total), "total payments traced"],
+    [t.payments_count.toLocaleString(), "payment records"],
+    [s.contract_count.toLocaleString(), "contracts on file"],
+    [(s.vendor_count || 0).toLocaleString(), "vendors paid"],
+    [pct(t.dv_count_share), "of transactions are direct voucher"],
+    [pct(t.dv_share), "of dollars are direct voucher"],
+    [fmtMoney(t.contracted), "tied to a contract number"],
+    [fmtMoney(t.unmatched), "contract number given but not found"],
+  ];
+  document.getElementById("statgrid").innerHTML = cards.map(c =>
+    `<div class="stat"><div class="v">${c[0]}</div><div class="k">${c[1]}</div></div>`).join("");
+
+  const recent = s.years.filter(y => +y.year >= 2000);
+  const maxTotal = Math.max(...recent.map(y => y.total));
+  document.getElementById("yearly").innerHTML = recent.map(y => {
+    const w = Math.max(2, (y.total / maxTotal) * 100);
+    const dvW = (y.dv / y.total) * w;
+    return `<div class="yr"><div>${y.year}</div>
+      <div class="bar" title="${y.year}: ${fmtMoney(y.total)} total, ${fmtMoney(y.dv)} direct voucher">
+        <div class="contracted" style="width:${w}%"></div>
+        <div class="dv" style="left:${w - dvW}%;width:${dvW}%"></div>
+      </div>
+      <div class="nums">${fmtMoney(y.total)} · DV ${pct(y.dv_share)}</div></div>`;
+  }).join("") + `<p class="srcnote">Blue: payments tied to a contract number. Ochre: direct voucher. Bar width scales to the year's total.</p>`;
+
+  document.getElementById("srcnote").innerHTML =
+    `Sources: City of Chicago open data — contracts dataset <code>rsxa-ify5</code> (${s.meta.sources.contracts.rows.toLocaleString()} rows) and payments dataset <code>s4vu-giwb</code> (${s.meta.sources.payments.rows.toLocaleString()} rows), retrieved ${esc(s.meta.retrieved_at)}. The join key is the city's own contract number field.`;
+}
+
+/* ---------- uncontracted ---------- */
+async function renderUncontracted() {
+  const u = await load("uncontracted.json");
+  document.querySelector("#dv-vendors tbody").innerHTML = u.top_vendors.slice(0, 40).map(v =>
+    `<tr class="clickable" onclick="openVendor('${esc(v.key)}')"><td>${esc(cap(v.display))}</td>
+     <td class="num">${fmtMoneyFull(v.dv)}</td>
+     <td class="num">${v.total > 0 ? pct(v.dv / v.total) : "—"}</td></tr>`).join("");
+  document.querySelector("#dv-payments tbody").innerHTML = u.large_payments.slice(0, 40).map(p =>
+    `<tr><td>${esc(cap(p.display || p.vendor))}</td><td class="num">${fmtMoneyFull(p.amount)}</td>
+     <td>${esc(p.date || "—")}${p.precision === "year" ? ' <span class="pill">year only</span>' : ""}</td>
+     <td>${esc(cap(p.dept))}</td></tr>`).join("");
+}
+
+/* ---------- vendors ---------- */
+let vindex = null, vdetails = null;
+async function renderVendors() {
+  const data = await load("vendors.json");
+  vindex = data.vendors;
+  vdetails = (await load("vendor_details.json")).vendors;
+  const box = document.getElementById("vresults");
+  const q = (document.getElementById("vsearch").value || "").trim().toUpperCase();
+  let rows;
+  if (q.length < 2) {
+    rows = vindex.slice(0, 30);
+    box.insertAdjacentHTML("beforebegin", "");
+  } else {
+    rows = vindex.filter(r => r[0].includes(q) || String(r[1]).toUpperCase().includes(q)).slice(0, 40);
+  }
+  box.innerHTML = rows.map(r =>
+    `<div class="vrow" onclick="openVendor('${esc(r[0])}')">
+       <div>${esc(cap(r[1]))}</div>
+       <div class="amt">${fmtMoney(r[2])}</div>
+       <div class="dv">DV ${r[2] > 0 ? pct(r[3] / r[2]) : "—"}</div>
+       <div class="cnt">${r[4].toLocaleString()} payments</div>
+     </div>`).join("") || `<p class="explain">No vendors match — try a shorter fragment.</p>`;
+}
+document.addEventListener("input", (e) => { if (e.target.id === "vsearch") renderVendors(); });
+
+window.openVendor = async function (key) {
+  if (!vdetails) await renderVendors();
+  location.hash = "vendors";
+  const box = document.getElementById("vdetail");
+  const v = vdetails[key];
+  if (!v) {
+    box.classList.remove("hidden");
+    box.innerHTML = `<h3>${esc(cap(key))}</h3><p class="sub">Below the detail threshold — this vendor is in the search index, but full contract/payment detail is precomputed for the largest vendors only. Its totals still count in every aggregate.</p>`;
+    return;
+  }
+  const years = Object.entries(v.years).sort();
+  const maxY = Math.max(...years.map(([, y]) => y.total), 1);
+  const adv = ADVISORY[key];
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <h3>${esc(cap(v.display))}</h3>
+    <p class="sub">${v.count.toLocaleString()} payments · ${fmtMoneyFull(v.total)} total · ${fmtMoneyFull(v.dv)} direct voucher (${pct(v.dv_share)})</p>
+    <div class="faces">
+      <div class="face contracts">
+        <h4>◐ Contracts face — what the city awarded</h4>
+        ${v.contracts.length ? `<table class="mini"><thead><tr><th>Contract</th><th>Type</th><th class="num">Award</th><th>Approved</th><th>Rev.</th></tr></thead><tbody>
+          ${v.contracts.map(c => `<tr><td title="${esc(c.description)}">${esc(c.number)}</td><td>${esc(cap(c.type))}</td>
+            <td class="num">${fmtMoney(c.award_amount)}</td><td>${esc(c.approval_date || "—")}</td><td>${c.revisions}</td></tr>`).join("")}
+        </tbody></table>` : `<p class="explain">No contracts in the contract dataset under the numbers this vendor's payments cite — or none at all.</p>`}
+      </div>
+      <div class="face payments">
+        <h4>◑ Payments face — what the city actually paid</h4>
+        <table class="mini"><thead><tr><th class="num">Amount</th><th>Date</th><th>Contract</th></tr></thead><tbody>
+          ${v.top_payments.map(p => `<tr><td class="num">${fmtMoneyFull(p.amount)}</td>
+            <td>${esc(p.date || "—")}${p.precision === "year" ? ' <span class="pill">year only</span>' : ""}</td>
+            <td>${p.contract === "DV" || !p.contract ? "<strong>DV</strong>" : esc(p.contract)}</td></tr>`).join("")}
+        </tbody></table>
+        <h4 style="margin-top:14px">Year by year</h4>
+        ${years.map(([yr, y]) => `<div class="yr"><div>${yr}</div>
+          <div class="bar"><div class="contracted" style="width:${Math.max(2, y.total / maxY * 100)}%"></div>
+          <div class="dv" style="left:${(y.total / maxY * 100) - (y.dv / maxY * 100)}%;width:${y.dv / maxY * 100}%"></div></div>
+          <div class="nums">${fmtMoney(y.total)}</div></div>`).join("")}
+      </div>
+    </div>
+    ${adv ? `<div class="advisory"><span class="tag">Advisory — model-generated, not evidence</span>
+      <p>${esc(adv)}</p></div>` : ""}
+    <p class="srcnote">Amounts aggregate the city's published payment rows; contract rows are the city's contract register. Vendor name variants are normalized (case, punctuation, corporate suffixes) — grouping is approximate and labeled as such.</p>`;
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+/* ---------- departments ---------- */
+async function renderDepartments() {
+  const d = await load("departments.json");
+  document.querySelector("#depttable tbody").innerHTML = d.departments.map(x =>
+    `<tr><td>${esc(cap(x.name))}</td><td class="num">${fmtMoneyFull(x.total)}</td>
+     <td class="num">${fmtMoneyFull(x.dv)}</td><td class="num">${pct(x.dv_share)}</td>
+     <td class="num">${x.count.toLocaleString()}</td></tr>`).join("");
+}
+
+/* ---------- awards ---------- */
+async function renderAwards() {
+  const a = await load("awards.json");
+  document.querySelector("#awardtable tbody").innerHTML = a.recent.map(c =>
+    `<tr><td>${esc(c.approval_date)}</td><td title="${esc(c.description)}">${esc(c.number)}</td>
+     <td>${esc(cap(c.vendor))}</td><td>${esc(cap(c.department))}</td>
+     <td class="num">${fmtMoney(c.award_amount)}</td></tr>`).join("");
+}
+
+/* ---------- method ---------- */
+async function renderMethod() {
+  const s = await load("stats.json");
+  const m = s.methods, dp = s.date_precision;
+  document.getElementById("method-body").innerHTML = `<div class="method">
+    <h3>What Janus is</h3>
+    <p>Chicago publishes <strong>contracts</strong> and <strong>payments</strong> as two separate datasets. Nobody at the city joins them. Janus reads both, ties each payment to the contract number the city itself recorded — or records, just as faithfully, that there wasn't one.</p>
+    <h3>The join, exactly as computed</h3>
+    <div class="kv"><table>
+      <tr><td>Payments tied to a contract number that exists in the register</td><td class="num">${(m.contract_number_exact || 0).toLocaleString()}</td></tr>
+      <tr><td>Payments marked <code>DV</code> (direct voucher — no contract number)</td><td class="num">${(m.direct_voucher || 0).toLocaleString()}</td></tr>
+      <tr><td>Payments citing a contract number not found in the register</td><td class="num">${(m.unmatched_number || 0).toLocaleString()}</td></tr>
+      <tr><td>Check dates carrying year-only precision in the source</td><td class="num">${(dp.year || 0).toLocaleString()}</td></tr>
+      <tr><td>Check dates with full day precision</td><td class="num">${(dp.day || 0).toLocaleString()}</td></tr>
+    </table></div>
+    <h3>Caveats we do not hide</h3>
+    <ul>
+      <li><strong>DV is not wrongdoing.</strong> Direct vouchers are a legitimate payment instrument — small one-off purchases, emergency payments, refunds, delegate-agency pass-throughs. What Janus shows is the shape of the record, not a verdict.</li>
+      <li><strong>Vendor grouping is approximate.</strong> Names are normalized for case, punctuation and corporate suffixes. Two spellings of one vendor merge; occasionally two vendors may share a normalized key.</li>
+      <li><strong>Dates are uneven.</strong> Many rows carry only a year. We never invent a day — year-precision dates are labeled wherever shown.</li>
+      <li><strong>The register has gaps.</strong> ${(m.unmatched_number || 0).toLocaleString()} payments cite contract numbers absent from the contracts dataset. They are counted separately, never folded into either face.</li>
+      <li><strong>Contracted dollars skew large.</strong> Big-ticket payments are usually contracted, which is why the DV share of <em>dollars</em> is lower than the DV share of <em>transactions</em>. Both numbers are always shown side by side.</li>
+    </ul>
+    <h3>Provenance</h3>
+    <p>Contracts: <code>data.cityofchicago.org</code> dataset <code>rsxa-ify5</code> (${s.meta.sources.contracts.rows.toLocaleString()} rows). Payments: dataset <code>s4vu-giwb</code> (${s.meta.sources.payments.rows.toLocaleString()} rows). Retrieved ${esc(s.meta.retrieved_at)} over the city's public Socrata API; raw snapshots are kept append-only in the repo's data directory. All figures are deterministic aggregations — recompute them with <code>pipeline/build.py</code>. Passages labeled <em>advisory</em> are generated by Fireworks Nexus models over those deterministic numbers; they interpret, they never measure.</p>
+    <h3>Lineage</h3>
+    <p>Janus applies the evidence discipline of the author's earlier civic-transparency work (append-only records, source-row provenance, measured-vs-estimated labeling) to a new domain: municipal finance. No code was copied; the datasets, problem model and surfaces are new.</p>
+  </div>`;
+}
+
+route();

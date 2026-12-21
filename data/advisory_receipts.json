@@ -1,0 +1,281 @@
+[
+ {
+  "subject": "_overall",
+  "requested_model": "auto",
+  "served_model": "glm-5p3-flash",
+  "latency_ms": 2962.0,
+  "prompt_tokens": 213,
+  "completion_tokens": 166,
+  "total_tokens": 379
+ },
+ {
+  "subject": "MB REAL ESTATE SERVICES",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 942.9,
+  "prompt_tokens": 222,
+  "completion_tokens": 371,
+  "total_tokens": 593
+ },
+ {
+  "subject": "MICHAEL BEST FRIEDRICH",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1520.7,
+  "prompt_tokens": 225,
+  "completion_tokens": 455,
+  "total_tokens": 680
+ },
+ {
+  "subject": "AMERESCO",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1160.9,
+  "prompt_tokens": 220,
+  "completion_tokens": 448,
+  "total_tokens": 668
+ },
+ {
+  "subject": "RELIABLE ASPHALT",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1085.9,
+  "prompt_tokens": 225,
+  "completion_tokens": 381,
+  "total_tokens": 606
+ },
+ {
+  "subject": "CHRISTY WEBBER LANDSCAPES",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1203.8,
+  "prompt_tokens": 229,
+  "completion_tokens": 449,
+  "total_tokens": 678
+ },
+ {
+  "subject": "GLOBETROTTERS ENGINEERING CORPORATION ATTN DAVID FELLER",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1125.6,
+  "prompt_tokens": 236,
+  "completion_tokens": 481,
+  "total_tokens": 717
+ },
+ {
+  "subject": "OGDEN AVENUE MATERIALS RELIABLE ASPHALT JOINT VENTURE",
+  "requested_model": "auto",
+  "served_model": "glm-5p3-flash",
+  "latency_ms": 2116.4,
+  "prompt_tokens": 225,
+  "completion_tokens": 95,
+  "total_tokens": 320
+ },
+ {
+  "subject": "ALFRED BENESCH",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1820.1,
+  "prompt_tokens": 224,
+  "completion_tokens": 427,
+  "total_tokens": 651
+ },
+ {
+  "subject": "US BANK NATIONAL ASSOC",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1015.5,
+  "prompt_tokens": 219,
+  "completion_tokens": 301,
+  "total_tokens": 520
+ },
+ {
+  "subject": "FRANCZEK RADELET P C",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1377.6,
+  "prompt_tokens": 224,
+  "completion_tokens": 524,
+  "total_tokens": 748
+ },
+ {
+  "subject": "PUBLIC BUILDING COMMISSION CHICAGO",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 2033.9,
+  "prompt_tokens": 228,
+  "completion_tokens": 421,
+  "total_tokens": 649
+ },
+ {
+  "subject": "CHICAGO PARKING METERS",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1744.5,
+  "prompt_tokens": 223,
+  "completion_tokens": 364,
+  "total_tokens": 587
+ },
+ {
+  "subject": "DAYSPRING PROFESSIONAL JANITOR AEROFUND FINANCIAL",
+  "requested_model": "auto",
+  "served_model": "glm-5p3-flash",
+  "latency_ms": 2209.6,
+  "prompt_tokens": 220,
+  "completion_tokens": 98,
+  "total_tokens": 318
+ },
+ {
+  "subject": "CHRISTY WEBBER",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1370.8,
+  "prompt_tokens": 227,
+  "completion_tokens": 473,
+  "total_tokens": 700
+ },
+ {
+  "subject": "DAVIS VISION",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 955.9,
+  "prompt_tokens": 219,
+  "completion_tokens": 359,
+  "total_tokens": 578
+ },
+ {
+  "subject": "U S BANK",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 979.6,
+  "prompt_tokens": 218,
+  "completion_tokens": 367,
+  "total_tokens": 585
+ },
+ {
+  "subject": "COMMUNITY INITIATIVES",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 994.9,
+  "prompt_tokens": 222,
+  "completion_tokens": 369,
+  "total_tokens": 591
+ },
+ {
+  "subject": "CLARK W E ONEIL JV",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1234.8,
+  "prompt_tokens": 223,
+  "completion_tokens": 309,
+  "total_tokens": 532
+ },
+ {
+  "subject": "TURNER ACURA LINDAHL TRI VENTURE",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1089.9,
+  "prompt_tokens": 229,
+  "completion_tokens": 402,
+  "total_tokens": 631
+ },
+ {
+  "subject": "ARENTFOX SCHIFF",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 885.1,
+  "prompt_tokens": 222,
+  "completion_tokens": 375,
+  "total_tokens": 597
+ },
+ {
+  "subject": "RAUSCH INFRASTRUCTURE",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1168.1,
+  "prompt_tokens": 224,
+  "completion_tokens": 418,
+  "total_tokens": 642
+ },
+ {
+  "subject": "AMALGAMATED BANK OF CHICAGO",
+  "requested_model": "auto",
+  "served_model": "glm-5p3-flash",
+  "latency_ms": 2669.5,
+  "prompt_tokens": 214,
+  "completion_tokens": 124,
+  "total_tokens": 338
+ },
+ {
+  "subject": "MOORE LANDSCAPES",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1713.1,
+  "prompt_tokens": 226,
+  "completion_tokens": 950,
+  "total_tokens": 1176
+ },
+ {
+  "subject": "BANK OF NEW YORK TRUST",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1352.5,
+  "prompt_tokens": 221,
+  "completion_tokens": 676,
+  "total_tokens": 897
+ },
+ {
+  "subject": "G V CONSTRUCTION",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1043.7,
+  "prompt_tokens": 228,
+  "completion_tokens": 426,
+  "total_tokens": 654
+ },
+ {
+  "subject": "ADA S MC KINLEY COMMUNITY SERVICES",
+  "requested_model": "auto",
+  "served_model": "glm-5p3-flash",
+  "latency_ms": 2176.6,
+  "prompt_tokens": 213,
+  "completion_tokens": 118,
+  "total_tokens": 331
+ },
+ {
+  "subject": "USAA LIFE INSURANCE",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1014.0,
+  "prompt_tokens": 221,
+  "completion_tokens": 388,
+  "total_tokens": 609
+ },
+ {
+  "subject": "TEAMSTERS LOCAL 700",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1203.1,
+  "prompt_tokens": 221,
+  "completion_tokens": 630,
+  "total_tokens": 851
+ },
+ {
+  "subject": "AECOM TECHNICAL SERVICES",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1406.4,
+  "prompt_tokens": 225,
+  "completion_tokens": 393,
+  "total_tokens": 618
+ },
+ {
+  "subject": "DLT SOLUTIONS",
+  "requested_model": "auto",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1291.5,
+  "prompt_tokens": 221,
+  "completion_tokens": 726,
+  "total_tokens": 947
+ }
+]
