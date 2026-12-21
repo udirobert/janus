@@ -40,6 +40,9 @@ A check that succeeds after a failed one now reports a recovery event, so the Se
 ### 2026-12-21 - 903070d
 Design pass on the published ledger: editorial serif display, softer cards, hover and focus states, and reduced-motion support (`docs/styles.css`, `docs/index.html`).
 
+### 2026-12-21 - working tree
+Added a live reader-notes feed to the overview so the annotations layer is discoverable without opening the right vendor first: `annotations:recentApproved` returns the latest approved notes ledger-wide and the overview subscribes reactively. Seeded two genuine maintainer notes (statutory pension context; the Transity spelling provenance) through the real submission-and-moderation path. Fixed mobile horizontal overflow in the data tables (390px viewport verified clean across all six views) (`convex/annotations.ts`, `docs/annotations.js`, `docs/app.js`, `docs/styles.css`, `test/feed.test.ts`).
+
 ### 2026-12-21 - 0d5f20d
 Added moderated reader annotations. Any reader can attach a context, correction or question note to a vendor entry; nothing is public until a moderator approves it in the key-gated console (`docs/admin.html`, unlisted). Approved notes appear in every open browser without a refresh, and the pending-queue length is public. Verified live end-to-end: a note submitted through the reader UI updated the queue count reactively, was approved in a separate browser, and appeared in the first browser without a reload. Abuse walls are structural rather than account-based: honeypot accept-and-drop, length validation, a 100-note queue cap, and moderation-gated visibility (`convex/annotations.ts`, `docs/annotations.js`, `docs/app.js`, `test/annotations.test.ts` — 11 cases).
 

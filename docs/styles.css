@@ -123,6 +123,7 @@ code { background: var(--paper-deep); padding: 1px 6px; border-radius: 4px; font
 .yr .nums { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; text-align: right; }
 
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+.cols > div { min-width: 0; }
 @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } .hero { grid-template-columns: 1fr; } .hero-face { display: none; } }
 
 /* ---------- tables ---------- */
@@ -161,7 +162,7 @@ tr.clickable { cursor: pointer; }
 #vdetail .sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
 .faces { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 16px; }
 @media (max-width: 800px) { .faces { grid-template-columns: 1fr; } }
-.face { border: 1px solid var(--rule-soft); border-radius: 8px; padding: 16px 18px; background: #fffdfa; }
+.face { border: 1px solid var(--rule-soft); border-radius: 8px; padding: 16px 18px; background: #fffdfa; overflow-x: auto; }
 .face h4 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
 .face.contracts h4 { color: var(--left-face); }
 .face.payments h4 { color: var(--right-face); }
@@ -290,4 +291,12 @@ footer { border-top: 1px solid var(--rule); padding: 22px 32px; font-size: 12.5p
 @media (max-width: 640px) {
   .feed-note { grid-template-columns: auto 1fr; }
   .feed-body, .feed-who { grid-column: 1 / -1; }
+}
+
+/* mobile: keep wide tables inside their cards rather than overflowing the page */
+@media (max-width: 640px) {
+  .face { padding: 12px 12px; }
+  table.mini, #depttable, #awardtable, #dv-payments, #dv-vendors { display: block; overflow-x: auto; max-width: 100%; }
+  table.mini tbody, table.mini thead, #depttable tbody, #depttable thead, #awardtable tbody, #awardtable thead,
+  #dv-payments tbody, #dv-payments thead, #dv-vendors tbody, #dv-vendors thead { display: table; width: 100%; min-width: 430px; }
 }
