@@ -62,6 +62,43 @@ export const listApproved = query({
   },
 });
 
+
+const feedView = v.object({
+  id: v.id("annotations"),
+  targetType,
+  targetKey: v.string(),
+  targetLabel: v.string(),
+  kind,
+  body: v.string(),
+  name: v.string(),
+  submittedAt: v.number(),
+});
+
+/** Public: latest approved notes across the whole ledger — the live pulse. */
+export const recentApproved = query({
+  args: {},
+  returns: v.array(feedView),
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("annotations")
+      .withIndex("by_status", (q) => q.eq("status", "approved"))
+      .collect();
+    return rows
+      .sort((a, b) => b.submittedAt - a.submittedAt)
+      .slice(0, 10)
+      .map((r) => ({
+        id: r._id,
+        targetType: r.targetType,
+        targetKey: r.targetKey,
+        targetLabel: r.targetLabel,
+        kind: r.kind,
+        body: r.body,
+        name: r.name,
+        submittedAt: r.submittedAt,
+      }));
+  },
+});
+
 /** Public: how many notes await review — the queue is part of the public record. */
 export const pendingCount = query({
   args: {},

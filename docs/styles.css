@@ -270,3 +270,24 @@ footer { border-top: 1px solid var(--rule); padding: 22px 32px; font-size: 12.5p
 @media (max-width: 640px) {
   .notes-row { flex-direction: column; align-items: stretch; }
 }
+
+/* ---------- overview notes feed ---------- */
+.notes-feed { margin-top: 34px; }
+.notes-feed h2 { margin: 0 0 6px; font-size: 1.25rem; }
+.notes-feed-live {
+  font-size: .68rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: #4a5d3a; border: 1px solid #b8c4a8; border-radius: 999px; padding: 2px 8px; margin-left: 8px;
+  vertical-align: middle;
+}
+.feed-note {
+  display: grid; grid-template-columns: auto auto 1fr; gap: 4px 12px; align-items: baseline;
+  padding: 10px 0; border-bottom: 1px dotted #e2dccf;
+}
+.feed-target a { color: #2c4a6b; font-weight: 600; text-decoration: none; }
+.feed-target a:hover { text-decoration: underline; }
+.feed-body { font-size: .92rem; line-height: 1.45; color: #3a3630; }
+.feed-who { grid-column: 3; font-size: .78rem; color: #77706a; }
+@media (max-width: 640px) {
+  .feed-note { grid-template-columns: auto 1fr; }
+  .feed-body, .feed-who { grid-column: 1 / -1; }
+}

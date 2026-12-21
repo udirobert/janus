@@ -15,6 +15,18 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<":
 const cap = (s) => (s || "").toLowerCase().replace(/(?:^|\s|[\/(-])([a-z])/g, (m) => m.toUpperCase());
 
 let annotationsModule = null;
+let recentNotesMounted = false;
+async function mountOverviewNotes() {
+  if (recentNotesMounted) return;
+  const watch = document.getElementById("source-watch");
+  if (!watch) return;
+  recentNotesMounted = true;
+  try {
+    if (!annotationsModule) annotationsModule = await import("./annotations.js");
+    await annotationsModule.mountRecentNotes(watch);
+  } catch { /* optional layer */ }
+}
+
 async function mountVendorNotes(box, target) {
   try {
     if (!annotationsModule) annotationsModule = await import("./annotations.js");
@@ -116,6 +128,7 @@ async function renderOverview() {
     `<p class="caveat-banner" style="margin-top:14px"><strong>Read the years carefully.</strong> The city summarizes payment data older than about two years into one row per vendor-contract-year, and rolls all of 1996–2002 into "2002" — this is documented dataset behavior, not missing coverage. Row <em>counts</em> are therefore not comparable across eras; only dollars are. In dollars the pattern is stark: direct vouchers are nearly absent before 2022 and ${eraRange} of every year since. Whether that reflects payment practice, recording practice, or how summarization treats uncontracted payments, the city's documentation does not say — and neither do we.</p>`;
 
   injectOverviewAdvisory();
+  mountOverviewNotes();
   document.getElementById("srcnote").innerHTML =
     `Sources: City of Chicago open data — contracts dataset <code>rsxa-ify5</code> (${s.meta.sources.contracts.rows.toLocaleString()} rows) and payments dataset <code>s4vu-giwb</code> (${s.meta.sources.payments.rows.toLocaleString()} rows), snapshot built ${esc(s.meta.retrieved_at)}. The join key is the city's own contract number field.`;
 }

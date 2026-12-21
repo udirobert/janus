@@ -145,3 +145,41 @@ export async function mountAnnotations(anchor, target) {
     }
   });
 }
+
+/**
+ * Mount the "Latest reader notes" feed on the overview. Reactive — a new
+ * approved note surfaces here in every open browser, next to the source watch.
+ * @param {HTMLElement} after element to insert the section after
+ */
+export async function mountRecentNotes(after) {
+  const client = await getClient();
+  if (!client || !after.isConnected) return;
+
+  const section = document.createElement("section");
+  section.className = "notes-feed";
+  section.innerHTML = `
+    <h2>Reader notes <span class="notes-feed-live">live</span></h2>
+    <p class="explain">Context, corrections and questions readers attach to ledger entries — moderated before publication, delivered to every open browser the moment they are approved.</p>
+    <div class="notes-feed-list"><p class="explain">Loading…</p></div>`;
+  after.insertAdjacentElement("afterend", section);
+
+  const listEl = section.querySelector(".notes-feed-list");
+  const render = (notes) => {
+    listEl.innerHTML = notes.length
+      ? notes.map((n) => {
+          const href = n.targetType === "vendor" ? `#vendors/${encodeURIComponent(n.targetKey)}` : null;
+          const label = esc(n.targetLabel);
+          return `<div class="feed-note">
+            <span class="pill pill-${esc(n.kind)}">${esc(KIND_LABEL[n.kind] || n.kind)}</span>
+            <span class="feed-target">${href ? `<a href="${href}">${label}</a>` : label}</span>
+            <span class="feed-body">${esc(n.body.length > 220 ? n.body.slice(0, 217) + "…" : n.body)}</span>
+            <span class="feed-who">${esc(n.name)} · ${esc(fmtTime(n.submittedAt))}</span>
+          </div>`;
+        }).join("")
+      : `<p class="explain">No published notes yet — be the first to add one from any vendor page.</p>`;
+  };
+
+  client.onUpdate("annotations:recentApproved", {},
+    (notes) => { if (listEl.isConnected) render(notes); },
+    () => { if (listEl.isConnected) listEl.innerHTML = `<p class="explain">Notes feed disconnected.</p>`; });
+}
