@@ -47,6 +47,65 @@ export function compareReading(reading, meta) {
 
 const fmtTime = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const roundMoney = (n) => Math.round(n * 100) / 100;
+const fmtMoneyCompact = (n) => {
+  const abs = Math.abs(n);
+  if (abs >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
+  if (abs >= 1e3) return `$${(n / 1e3).toFixed(1)}K`;
+  return `$${n.toFixed(2)}`;
+};
+const fmtMoneyExact = (n) => {
+  const sign = n < 0 ? "−" : "";
+  return `${sign}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+const fmtSignedInt = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString()}`;
+const fmtSignedMoney = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function renderPublicationBatch(b) {
+  const netRows = b.portalRowsAfter - b.portalRowsBefore;
+  const netDollars = roundMoney(b.portalDollarsAfter - b.portalDollarsBefore);
+  const revisedRows = Math.max(0, b.rows - b.newRows);
+  const dvShare = b.rows > 0 ? (100 * b.dvRows / b.rows).toFixed(1) : "0.0";
+  const mismatch = netRows !== b.newRows || Math.abs(netDollars - b.newDollars) > 0.005;
+  const samples = b.sampleRows.map((r) => `<tr>
+    <td>${esc(r.vendor || "—")}</td>
+    <td class="num">${r.amount == null ? "—" : esc(fmtMoneyExact(r.amount))}</td>
+    <td>${r.contractNumber === "DV" ? "<strong>DV</strong>" : esc(r.contractNumber || "—")}</td>
+    <td>${esc(r.checkDate || "—")}</td>
+    <td>${esc(r.department || "—")}</td>
+    <td><code>${esc(r.rowId)}</code></td>
+  </tr>`).join("");
+  return `<article class="pubbatch">
+    <header>
+      <strong>${b.rows.toLocaleString()} payment row${b.rows === 1 ? "" : "s"} created or revised</strong>
+      <span>portal update ${esc(fmtTime(b.untilUpdatedAt))} · observed ${esc(fmtTime(b.observedAt))}</span>
+    </header>
+    <p class="pubbatch-main">${esc(fmtMoneyCompact(b.dollars))} across the created/revised rows; ${b.dvRows.toLocaleString()} (${dvShare}%) are marked <code>DV</code>, totaling ${esc(fmtMoneyCompact(b.dvDollars))}.</p>
+    <p class="pubbatch-net">Net ledger movement: <strong>${fmtSignedInt(netRows)} rows</strong> and <strong>${esc(fmtSignedMoney(netDollars))}</strong>. ${b.newRows.toLocaleString()} rows are new; ${revisedRows.toLocaleString()} are revisions to existing rows.</p>
+    ${mismatch ? `<p class="pubbatch-trace">Gross publication activity and net movement differ. The portal does not expose deleted or replaced rows individually, so that gap is itself the visible trace — not an inference about intent.</p>` : ""}
+    <details class="pubbatch-details">
+      <summary>Sample rows and source-row provenance</summary>
+      ${samples ? `<div class="pubtable-wrap"><table class="mini pubtable"><thead><tr><th>Vendor</th><th class="num">Amount</th><th>Contract</th><th>Date</th><th>Department</th><th>Source row</th></tr></thead><tbody>${samples}</tbody></table></div>` : `<p class="explain">No row samples were visible in this interval.</p>`}
+      <p class="srcnote">${b.rowIds.length.toLocaleString()} source row ID${b.rowIds.length === 1 ? "" : "s"} recorded${b.rowIdsTruncated ? " (truncated for a large batch)" : ""}. Watermark: rows whose <code>:updated_at</code> is after ${esc(fmtTime(b.sinceUpdatedAt))}.</p>
+      ${b.rowIds.length ? `<p class="rowids">${b.rowIds.map((id) => `<code>${esc(id)}</code>`).join(" ")}</p>` : ""}
+    </details>
+  </article>`;
+}
+
+function renderPublications(publications, unavailable = false) {
+  const root = document.getElementById("publication-diff");
+  const list = document.getElementById("pubdiff-list");
+  if (!root || !list) return;
+  root.classList.remove("hidden");
+  if (unavailable) {
+    list.innerHTML = `<p class="explain">Publication diffs require the shared watcher; it is unavailable right now. The frozen ledger below is unaffected.</p>`;
+  } else if (!publications.length) {
+    list.innerHTML = `<p class="explain">No post-snapshot publication diff has been recorded yet. When the city republishes, the delta appears here without a rebuild.</p>`;
+  } else {
+    list.innerHTML = publications.map(renderPublicationBatch).join("");
+  }
+}
 
 /* ---------- DOM wiring (browser only) ---------- */
 
@@ -135,7 +194,8 @@ async function initWatch() {
 
   function renderShared(status) {
     if (!client) return; // late callback after disconnect — ignore
-    const { check, history } = status || { check: null, history: [] };
+    const { check, history, publications } = status || { check: null, history: [], publications: [] };
+    renderPublications(publications || []);
     if (check?.state === "checking") {
       sharedState.textContent = `A shared check is running (started ${fmtTime(check.startedAt)}).`;
     } else if (check?.state === "failed") {
@@ -176,6 +236,7 @@ async function initWatch() {
       sharedState.textContent =
         `Shared feed unavailable (${e.message}). The Check button runs a direct one-off check.`;
       client = null;
+      renderPublications([], true);
     }
   }
 

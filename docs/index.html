@@ -45,6 +45,33 @@
     </div>
     <p class="caveat-banner"><strong>Read this first:</strong> a direct voucher is not evidence of impropriety. Many small, one-off, emergency or delegated payments are legitimately made without a contract. Janus shows the record — it does not accuse.</p>
 
+    <section class="judge-path" aria-labelledby="judge-path-title">
+      <p class="eyebrow">Judge path — three minutes</p>
+      <h2 id="judge-path-title">Start with the record, then watch it move</h2>
+      <div class="pathgrid">
+        <article>
+          <span class="pathnum">1</span>
+          <h3>The finding</h3>
+          <p>41–46% of Chicago payment dollars each year since 2022 carry no contract number.</p>
+        </article>
+        <article>
+          <span class="pathnum">2</span>
+          <h3>Live proof</h3>
+          <p>See what the city republished after the frozen snapshot. <button type="button" class="linklike" data-scroll-target="publication-diff">Open the live delta</button>.</p>
+        </article>
+        <article>
+          <span class="pathnum">3</span>
+          <h3>The human layer</h3>
+          <p>Moderated reader corrections and context appear live. <button type="button" class="linklike" data-scroll-target="reader-notes">See reader notes</button>.</p>
+        </article>
+        <article>
+          <span class="pathnum">4</span>
+          <h3>The method</h3>
+          <p>Every figure is reproducible from the city's two public datasets. <a href="#method">Inspect the method</a>.</p>
+        </article>
+      </div>
+    </section>
+
     <section id="source-watch" class="watch" aria-labelledby="watch-title">
       <div class="watch-head">
         <h2 id="watch-title">Source watch</h2>
@@ -72,6 +99,14 @@
           <summary>Recorded changes (latest first)</summary>
           <ol id="watch-history-list" reversed></ol>
         </details>
+      </div>
+      <div id="publication-diff" class="pubdiff hidden" aria-labelledby="pubdiff-title">
+        <div class="pubdiff-head">
+          <h3 id="pubdiff-title">Live portal delta</h3>
+          <span class="pubdiff-live">reactive watch</span>
+        </div>
+        <p class="explain">When Chicago republishes the payments dataset, Janus summarizes the rows created or revised since the previous watermark. This is live portal state — the frozen ledger below remains the reproducible snapshot.</p>
+        <div id="pubdiff-list" aria-live="polite"></div>
       </div>
     </section>
 
@@ -123,7 +158,7 @@
 </main>
 
 <footer>
-  <p><strong>Janus</strong> — an evidence ledger for Chicago public spending. Built in the open for the Fireworks Ultra-fast Buildathon. Deterministic data first; anything model-generated is labeled advisory.</p>
+  <p><strong>Janus</strong> — an evidence ledger for Chicago public spending. Built in the open for Build Break. Deterministic data first; anything model-generated is labeled advisory.</p>
 </footer>
 
 <script src="app.js"></script>

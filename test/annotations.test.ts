@@ -71,6 +71,29 @@ describe("annotations.submit", () => {
     const pending = await t.query(api.annotations.listPending, { key });
     expect(pending[0].name).toBe("A reader");
   });
+
+  it("stores optional evidence provenance with a note", async () => {
+    const t = setup();
+    await t.mutation(api.annotations.submit, {
+      ...good,
+      evidence: "  https://data.cityofchicago.org/d/s4vu-giwb   row example  ",
+    });
+    const pending = await t.query(api.annotations.listPending, { key: KEY });
+    expect(pending[0].evidence).toBe("https://data.cityofchicago.org/d/s4vu-giwb row example");
+    await t.mutation(api.annotations.moderate, { key: KEY, id: pending[0].id, decision: "approved" });
+    const approved = await t.query(api.annotations.listApproved, {
+      targetType: "vendor", targetKey: good.targetKey,
+    });
+    expect(approved[0].evidence).toContain("data.cityofchicago.org");
+  });
+
+  it("rejects overlong evidence rather than silently truncating it", async () => {
+    const t = setup();
+    await expect(
+      t.mutation(api.annotations.submit, { ...good, evidence: "x".repeat(301) }),
+    ).rejects.toThrow(/Evidence\/source is too long/);
+    expect(await t.query(api.annotations.pendingCount, {})).toBe(0);
+  });
 });
 
 describe("annotations moderation", () => {
@@ -145,5 +168,38 @@ describe("annotations moderation", () => {
     vi.unstubAllEnvs?.();
     delete process.env.JANUS_MODERATION_KEY;
     await expect(t.query(api.annotations.listPending, { key: "anything" })).rejects.toThrow(/not configured/);
+  });
+
+  it("public moderation summary reports counts and metadata without note bodies", async () => {
+    const t = setup();
+    vi.stubEnv("JANUS_MODERATION_KEY", KEY);
+    await t.mutation(api.annotations.submit, good);
+    await t.mutation(api.annotations.submit, {
+      ...good,
+      targetKey: "ANOTHER VENDOR",
+      targetLabel: "Another Vendor",
+      body: "This second note has enough characters and will be rejected.",
+    });
+    await t.mutation(api.annotations.submit, {
+      ...good,
+      targetKey: "PENDING VENDOR",
+      targetLabel: "Pending Vendor",
+      body: "This third note has enough characters and remains pending.",
+    });
+    const pending = await t.query(api.annotations.listPending, { key: KEY });
+    await t.mutation(api.annotations.moderate, { key: KEY, id: pending[0].id, decision: "approved" });
+    await t.mutation(api.annotations.moderate, { key: KEY, id: pending[1].id, decision: "rejected" });
+
+    const summary = await t.query(api.annotations.moderationSummary, {});
+    expect(summary).toMatchObject({ approved: 1, rejected: 1, pending: 1, capped: false });
+    expect(summary.events).toHaveLength(2);
+    expect(summary.events.map((e) => e.decision).sort()).toEqual(["approved", "rejected"]);
+    for (const event of summary.events) {
+      expect(Object.keys(event).sort()).toEqual([
+        "decision", "id", "kind", "moderatedAt", "targetLabel", "targetType",
+      ]);
+      expect(event).not.toHaveProperty("body");
+      expect(event).not.toHaveProperty("name");
+    }
   });
 });

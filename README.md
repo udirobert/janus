@@ -17,13 +17,13 @@ The headline findings, computed mechanically from the city's own fields:
 
 ## Live explorer
 
-**https://udirobert.github.io/janus/** — a static mirror that stays complete on its own (all ledger totals precomputed, no tracking), plus a live Convex layer doing the two things a static site cannot: watching the city portal on a schedule and carrying moderated reader notes. Every live feature degrades silently — without the deployment, the mirror still works.
+**https://udirobert.github.io/janus/** — a static mirror that stays complete on its own (all ledger totals precomputed, no tracking), plus a live Convex layer doing the things a static site cannot: watching the city portal on a schedule, explaining what each republication changed, and carrying moderated reader notes. Every live feature degrades silently — without the deployment, the mirror still works.
 
 Views: overview with year-by-year contracted/uncontracted shape · uncontracted-spend leaderboards · vendor explorer showing each vendor's two faces (contracts awarded vs. payments received) · department breakdown · recent awards feed · full method page.
 
 ### Reader notes — moderated, realtime
 
-Any reader can attach a **context**, **correction** or **question** note to a vendor entry. Nothing becomes public until a moderator approves it in the review console — visibility is the moderation wall, so no accounts are needed. Approved notes appear in every open browser without a refresh; the length of the review queue is itself public. This is the layer a purely static site cannot have, and it is why the ledger runs on Convex rather than GitHub Pages alone. The overview carries a live feed of the latest approved notes ledger-wide, and vendor rows in the explorer are badged with their published-note counts.
+Any reader can attach a **context**, **correction** or **question** note to a vendor entry, with an optional evidence/source reference (a URL, dataset row, statute or document). Nothing becomes public until a moderator approves it in the review console — visibility is the moderation wall, so no accounts are needed. Approved notes appear in every open browser without a refresh. The overview carries the latest approved notes ledger-wide and a public moderation ledger — decision counts and recent decision metadata, never rejected text — while vendor rows in the explorer are badged with their published-note counts. This is the layer a purely static site cannot have, and it is why the ledger runs on Convex rather than GitHub Pages alone.
 
 ## Reproduce every number
 
@@ -43,10 +43,11 @@ Data sources (free, no key, City of Chicago Socrata API):
 
 ## Source watch (freshness monitor)
 
-The overview has a **Source watch** panel: it compares the two live Chicago datasets against the snapshot this ledger was built from (row counts + dataset update timestamps), so a reader can see whether the source has moved since the published figures were computed. It does not re-analyze anything and never overwrites the static figures.
+The overview has a **Source watch** panel: it compares the two live Chicago datasets against the snapshot this ledger was built from (row counts + dataset update timestamps), so a reader can see whether the source has moved since the published figures were computed. It never overwrites the static figures — the frozen ledger and the live portal delta are labeled as different things.
 
 - **Static (default):** press *Check now* and the page reads the city's public Socrata API once, directly from your browser. Nothing leaves the page until you press it; no account, no tracking.
 - **Shared feed (optional):** the repo includes a small Convex backend (`convex/`) that runs the same read on a 6-hour cron and a globally throttled *Check now* (one request per 5 minutes across all visitors). To enable it, deploy `convex/` to your own Convex deployment and set `<meta name="janus-convex-url" content="https://YOUR-DEPLOYMENT.convex.cloud">` in `docs/index.html`. When unset, no Convex code or SDK loads.
+- **Publication diffs:** when the payments dataset passes the stored watermark, the backend reads Socrata's row-level `:created_at` / `:updated_at` system fields and stores a compact batch summary: rows created or revised, gross dollars, new-vs-revised split, direct-voucher count and dollars, net portal row/dollar movement, sample rows, and up to 100 source row IDs. It does **not** mirror the payment dataset into Convex. Gross activity and net movement are shown separately; when they differ, that gap is the visible trace of replacements or removals the portal does not expose row-by-row.
 - **Error reporting (optional):** if `SENTRY_DSN` is set as an environment variable on the Convex deployment, a failed scheduled check posts one sanitized error event ("Chicago source check failed") to Sentry and the first success after it posts one info event ("Chicago source check recovered") — no request data, no DSN in the client, no user data. Quiet checks send nothing. Unset = disabled.
 - **Local run / checks:** `npm install && npm test` (vitest + convex-test, fully in-memory), `npm run typecheck`, `python3 pipeline/check.py`. Serve the site with `python3 -m http.server -d docs 8080`. No deployment is required for any of this.
 

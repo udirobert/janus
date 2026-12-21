@@ -24,11 +24,13 @@ const MIN_BODY = 20;
 const MAX_BODY = 2000;
 const MAX_NAME = 60;
 const MAX_KEY = 200;
+const MAX_EVIDENCE = 300;
 
 const annotationView = v.object({
   id: v.id("annotations"),
   kind,
   body: v.string(),
+  evidence: v.optional(v.string()),
   name: v.string(),
   submittedAt: v.number(),
 });
@@ -56,6 +58,7 @@ export const listApproved = query({
         id: r._id,
         kind: r.kind,
         body: r.body,
+        evidence: r.evidence,
         name: r.name,
         submittedAt: r.submittedAt,
       }));
@@ -70,6 +73,7 @@ const feedView = v.object({
   targetLabel: v.string(),
   kind,
   body: v.string(),
+  evidence: v.optional(v.string()),
   name: v.string(),
   submittedAt: v.number(),
 });
@@ -93,6 +97,7 @@ export const recentApproved = query({
         targetLabel: r.targetLabel,
         kind: r.kind,
         body: r.body,
+        evidence: r.evidence,
         name: r.name,
         submittedAt: r.submittedAt,
       }));
@@ -112,6 +117,60 @@ export const pendingCount = query({
   },
 });
 
+
+/**
+ * Public moderation ledger: counts and decision metadata, never rejected text.
+ * Reads are bounded; if a deployment ever passes 1,000 rows in a status the
+ * capped flag tells the UI to say "at least" rather than pretend precision.
+ */
+export const moderationSummary = query({
+  args: {},
+  returns: v.object({
+    pending: v.number(),
+    approved: v.number(),
+    rejected: v.number(),
+    capped: v.boolean(),
+    events: v.array(v.object({
+      id: v.id("annotations"),
+      decision: v.union(v.literal("approved"), v.literal("rejected")),
+      targetType,
+      targetLabel: v.string(),
+      kind,
+      moderatedAt: v.number(),
+    })),
+  }),
+  handler: async (ctx) => {
+    const readStatus = async (status: "pending" | "approved" | "rejected") =>
+      ctx.db
+        .query("annotations")
+        .withIndex("by_status", (q) => q.eq("status", status))
+        .take(1000);
+    const [pendingRows, approvedRows, rejectedRows] = await Promise.all([
+      readStatus("pending"),
+      readStatus("approved"),
+      readStatus("rejected"),
+    ]);
+    const events = [...approvedRows, ...rejectedRows]
+      .filter((r) => typeof r.moderatedAt === "number")
+      .sort((a, b) => (b.moderatedAt ?? 0) - (a.moderatedAt ?? 0))
+      .slice(0, 8)
+      .map((r) => ({
+        id: r._id,
+        decision: r.status as "approved" | "rejected",
+        targetType: r.targetType,
+        targetLabel: r.targetLabel,
+        kind: r.kind,
+        moderatedAt: r.moderatedAt as number,
+      }));
+    return {
+      pending: pendingRows.length,
+      approved: approvedRows.length,
+      rejected: rejectedRows.length,
+      capped: [pendingRows, approvedRows, rejectedRows].some((rows) => rows.length === 1000),
+      events,
+    };
+  },
+});
 
 /** Public: approved-note counts per target — powers the badges in the vendor list. */
 export const approvedCounts = query({
@@ -145,6 +204,7 @@ export const submit = mutation({
     targetLabel: v.string(),
     kind,
     body: v.string(),
+    evidence: v.optional(v.string()),
     name: v.optional(v.string()),
     honeypot: v.optional(v.string()),
   },
@@ -156,6 +216,7 @@ export const submit = mutation({
 
     const targetKey = clean(args.targetKey);
     const body = args.body.trim();
+    const evidence = clean(args.evidence ?? "");
     const name = clean(args.name ?? "").slice(0, MAX_NAME) || "A reader";
 
     if (!targetKey || targetKey.length > MAX_KEY) {
@@ -168,6 +229,9 @@ export const submit = mutation({
     }
     if (body.length > MAX_BODY) {
       throw new Error(`Too long — keep it under ${MAX_BODY} characters.`);
+    }
+    if (evidence.length > MAX_EVIDENCE) {
+      throw new Error(`Evidence/source is too long — keep it under ${MAX_EVIDENCE} characters.`);
     }
 
     const pending = await ctx.db
@@ -182,6 +246,7 @@ export const submit = mutation({
       targetLabel: clean(args.targetLabel).slice(0, MAX_KEY) || targetKey,
       kind: args.kind,
       body,
+      evidence: evidence || undefined,
       name,
       status: "pending",
       submittedAt: Date.now(),
@@ -197,6 +262,7 @@ const pendingView = v.object({
   targetLabel: v.string(),
   kind,
   body: v.string(),
+  evidence: v.optional(v.string()),
   name: v.string(),
   submittedAt: v.number(),
 });
@@ -226,6 +292,7 @@ export const listPending = query({
         targetLabel: r.targetLabel,
         kind: r.kind,
         body: r.body,
+        evidence: r.evidence,
         name: r.name,
         submittedAt: r.submittedAt,
       }));

@@ -12,13 +12,29 @@ const modules = (import.meta as any).glob("../convex/**/*.ts");
 const SITE = "https://data.cityofchicago.org";
 const VALID_DSN = "https://0123456789abcdef0123456789abcdef@o42.ingest.us.sentry.io/987";
 
+type PublicationMock = {
+  fail?: boolean;
+  updatedRows?: string | null;
+  updatedDollars?: string | null;
+  createdRows?: string | null;
+  createdDollars?: string | null;
+  dvRows?: string | null;
+  dvDollars?: string | null;
+  portalRows?: string | null;
+  portalDollars?: string | null;
+  maxUpdatedAt?: string | null;
+  rows?: any[];
+};
+
 /** Fetch mock over the two Socrata endpoints (+ optional Sentry spy). */
 function mockPortal(opts: {
   contracts?: { rows: string; updatedAt: number } | { fail: true } | { badRows?: string; badId?: boolean };
   payments?: { rows: string; updatedAt: number } | { fail: true } | { badRows?: string; badId?: boolean };
+  publication?: PublicationMock;
   sentryFail?: boolean;
 }) {
   const calls: { url: string; body?: string }[] = [];
+  const publicationCalls: string[] = [];
   const fn = vi.fn(async (input: any, init?: any) => {
     const url = String(input);
     const ok = (body: any, status = 200) =>
@@ -36,6 +52,57 @@ function mockPortal(opts: {
         return ok({ id: spec?.badId ? "xxxx-0000" : id, rowsUpdatedAt: spec?.updatedAt ?? 1_700_000_000 });
       }
     }
+    if (url.startsWith(`${SITE}/resource/${datasets.payments}.json?`)) {
+      publicationCalls.push(url);
+      const pub = opts.publication ?? {};
+      if (pub.fail) throw new Error("publication read down");
+      const u = new URL(url);
+      const select = u.searchParams.get("$select") ?? "";
+      const where = u.searchParams.get("$where") ?? "";
+      const dollars = (key: Exclude<keyof PublicationMock, "fail" | "rows">, fallback: string | null) => {
+        const value = pub[key];
+        return value !== undefined ? value : fallback;
+      };
+      if (select.includes(":id")) {
+        return ok(pub.rows ?? [
+          {
+            ":id": "row-one",
+            ":created_at": "2026-12-21T09:31:36.595Z",
+            ":updated_at": "2026-12-21T09:31:36.595Z",
+            voucher_number: "PV1",
+            amount: "3900",
+            check_date: "12/15/2026",
+            contract_number: "DV",
+            vendor_name: "RICHARDS, KEVIN W",
+          },
+          {
+            ":id": "row-two",
+            ":created_at": "2026-12-21T09:31:36.595Z",
+            ":updated_at": "2026-12-21T09:31:36.595Z",
+            voucher_number: "PV2",
+            amount: "31047.6",
+            check_date: "12/15/2026",
+            contract_number: "12345",
+            department_name: "FINANCE",
+            vendor_name: "EXAMPLE CONTRACTOR",
+          },
+        ]);
+      }
+      if (where.includes("contract_number='DV'")) {
+        return ok([{ rows: dollars("dvRows", "237"), dollars: dollars("dvDollars", "42964352.09") }]);
+      }
+      if (where.includes(":created_at")) {
+        return ok([{ rows: dollars("createdRows", "238"), dollars: dollars("createdDollars", "42995399.69") }]);
+      }
+      if (where.includes(":updated_at")) {
+        return ok([{
+          rows: dollars("updatedRows", "238"),
+          dollars: dollars("updatedDollars", "42995399.69"),
+          max_updated_at: dollars("maxUpdatedAt", "2026-12-21T09:31:36.595Z"),
+        }]);
+      }
+      return ok([{ rows: dollars("portalRows", "498368"), dollars: dollars("portalDollars", "122459220873.69") }]);
+    }
     if (url.includes("/envelope/")) {
       calls.push({ url, body: init?.body });
       if (opts.sentryFail) throw new Error("sentry unreachable");
@@ -44,7 +111,7 @@ function mockPortal(opts: {
     throw new Error("unexpected fetch: " + url);
   });
   vi.stubGlobal("fetch", fn);
-  return { fn, sentryCalls: calls };
+  return { fn, sentryCalls: calls, publicationCalls };
 }
 
 const base = {
@@ -160,7 +227,7 @@ describe("convex watcher", () => {
 
   it("starts empty, then serves sanitized status", async () => {
     const t = convexTest(schema, modules);
-    expect(await t.query(api.watch.status)).toEqual({ check: null, history: [] });
+    expect(await t.query(api.watch.status)).toEqual({ check: null, history: [], publications: [] });
     mockPortal(base);
     expect(await t.mutation(api.watch.requestCheck)).toBe(true);
     await runOnce(t);
@@ -172,6 +239,178 @@ describe("convex watcher", () => {
       payments: { rows: 498131 },
     });
     expect(Object.keys(s.history[0]).sort()).toEqual(["checkedAt", "contracts", "payments"]);
+  });
+
+  it("backfills the post-snapshot publication diff once, with compact provenance", async () => {
+    const t = convexTest(schema, modules);
+    const portal = mockPortal({
+      contracts: { rows: "189643", updatedAt: 1_797_844_647 },
+      payments: { rows: "498368", updatedAt: 1_797_845_496 },
+    });
+    expect(await t.mutation(internal.watch.tick)).toBe(true);
+    await runOnce(t);
+
+    const s = await t.query(api.watch.status);
+    expect(s.check?.state).toBe("ok");
+    expect(s.publications).toHaveLength(1);
+    const batch = s.publications[0];
+    expect(batch).toMatchObject({
+      dataset: "payments",
+      rows: 238,
+      dollars: 42995399.69,
+      newRows: 238,
+      newDollars: 42995399.69,
+      dvRows: 237,
+      dvDollars: 42964352.09,
+      portalRowsBefore: 498131,
+      portalRowsAfter: 498368,
+      portalDollarsBefore: 122416256521.6,
+      portalDollarsAfter: 122459220873.69,
+      untilUpdatedAt: 1_797_845_496_000,
+      maxRowUpdatedAt: Date.parse("2026-12-21T09:31:36.595Z"),
+      rowIdsTruncated: true,
+    });
+    expect(batch.sampleRows).toHaveLength(2);
+    expect(batch.sampleRows[0]).toMatchObject({ rowId: "row-one", amount: 3900, contractNumber: "DV" });
+    expect(batch.rowIds).toEqual(["row-one", "row-two"]);
+
+    // An unchanged later check must not re-ingest the same batch: the cursor
+    // uses the millisecond row timestamp, not just whole-second dataset metadata.
+    const diffCalls = portal.publicationCalls.length;
+    expect(diffCalls).toBeGreaterThan(0);
+    pastCooldown();
+    const second = mockPortal({
+      contracts: { rows: "189643", updatedAt: 1_797_844_647 },
+      payments: { rows: "498368", updatedAt: 1_797_845_496 },
+    });
+    expect(await t.mutation(internal.watch.tick)).toBe(true);
+    await runOnce(t);
+    expect(second.publicationCalls).toHaveLength(0);
+    expect((await t.query(api.watch.status)).publications).toHaveLength(1);
+  });
+
+  it("advances the publication cursor across a later republication", async () => {
+    const t = convexTest(schema, modules);
+    mockPortal({
+      contracts: { rows: "189643", updatedAt: 1_797_844_647 },
+      payments: { rows: "498368", updatedAt: 1_797_845_496 },
+    });
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+
+    pastCooldown();
+    mockPortal({
+      contracts: { rows: "189643", updatedAt: 1_797_844_647 },
+      payments: { rows: "498370", updatedAt: 1_797_900_000 },
+      publication: {
+        updatedRows: "5",
+        updatedDollars: "1000.25",
+        createdRows: "3",
+        createdDollars: "700.25",
+        dvRows: "4",
+        dvDollars: "900.25",
+        portalRows: "498370",
+        portalDollars: "122459221873.94",
+        maxUpdatedAt: "2026-12-22T10:00:00.100Z",
+        rows: [
+          {
+            ":id": "row-later",
+            ":created_at": "2026-12-22T10:00:00.100Z",
+            ":updated_at": "2026-12-22T10:00:00.100Z",
+            voucher_number: "PV3",
+            amount: "100.25",
+            check_date: "12/20/2026",
+            contract_number: "DV",
+            vendor_name: "LATER VENDOR",
+          },
+        ],
+      },
+    });
+    expect(await t.mutation(internal.watch.tick)).toBe(true);
+    await runOnce(t);
+
+    const s = await t.query(api.watch.status);
+    expect(s.publications).toHaveLength(2);
+    const latest = s.publications[0];
+    expect(latest).toMatchObject({
+      rows: 5,
+      dollars: 1000.25,
+      newRows: 3,
+      newDollars: 700.25,
+      dvRows: 4,
+      dvDollars: 900.25,
+      portalRowsBefore: 498368,
+      portalRowsAfter: 498370,
+      portalDollarsBefore: 122459220873.69,
+      portalDollarsAfter: 122459221873.94,
+      sinceUpdatedAt: Date.parse("2026-12-21T09:31:36.595Z"),
+      untilUpdatedAt: 1_797_900_000_000,
+      maxRowUpdatedAt: Date.parse("2026-12-22T10:00:00.100Z"),
+    });
+    // Gross row appearances (5) and net row movement (+2) are deliberately
+    // separate: the difference is how replacements/removals become visible.
+    expect(latest.portalRowsAfter - latest.portalRowsBefore).toBe(2);
+  });
+
+  it("stores a zero-row batch for a deletion-only republication", async () => {
+    const t = convexTest(schema, modules);
+    mockPortal({
+      contracts: { rows: "189643", updatedAt: 1_797_844_647 },
+      payments: { rows: "498100", updatedAt: 1_797_845_496 },
+      publication: {
+        updatedRows: "0",
+        updatedDollars: null,
+        createdRows: "0",
+        createdDollars: null,
+        dvRows: "0",
+        dvDollars: null,
+        portalRows: "498100",
+        portalDollars: "122416000000",
+        maxUpdatedAt: null,
+        rows: [],
+      },
+    });
+    expect(await t.mutation(internal.watch.tick)).toBe(true);
+    await runOnce(t);
+    const s = await t.query(api.watch.status);
+    expect(s.check?.state).toBe("ok");
+    expect(s.publications).toHaveLength(1);
+    expect(s.publications[0]).toMatchObject({
+      rows: 0,
+      dollars: 0,
+      newRows: 0,
+      dvRows: 0,
+      maxRowUpdatedAt: null,
+      portalRowsBefore: 498131,
+      portalRowsAfter: 498100,
+      sampleRows: [],
+      rowIds: [],
+      rowIdsTruncated: false,
+    });
+  });
+
+  it("fails without advancing the watermark when the publication diff cannot be read", async () => {
+    const t = convexTest(schema, modules);
+    const reading = {
+      contracts: { rows: "189643", updatedAt: 1_797_844_647 },
+      payments: { rows: "498368", updatedAt: 1_797_845_496 },
+    };
+    mockPortal({ ...reading, publication: { fail: true } });
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+    let s = await t.query(api.watch.status);
+    expect(s.check?.state).toBe("failed");
+    expect(s.history).toHaveLength(0);
+    expect(s.publications).toHaveLength(0);
+
+    pastCooldown();
+    mockPortal(reading);
+    expect(await t.mutation(internal.watch.tick)).toBe(true);
+    await runOnce(t);
+    s = await t.query(api.watch.status);
+    expect(s.check?.state).toBe("ok");
+    expect(s.publications).toHaveLength(1);
+    expect(s.publications[0].rows).toBe(238);
   });
 
   it("throttles duplicate requests atomically within 5 minutes", async () => {
@@ -354,6 +593,7 @@ describe("convex watcher", () => {
     await t.mutation(internal.watch.finish, {
       startedAt: 1,
       result: { contracts: { rows: 1, updatedAt: 1 }, payments: { rows: 1, updatedAt: 1 } },
+      publication: null,
     });
     const s = await t.query(api.watch.status);
     expect(s.check?.state).toBe("ok");
@@ -375,6 +615,30 @@ describe("browser shared-feed rendering (stubbed ConvexClient)", () => {
     contracts: { rows: crows, updatedAt: 1_760_000_000_000 },
     payments: { rows: prows, updatedAt: 1_760_000_100_000 },
   });
+  const publication = {
+    observedAt: 1_797_850_000_000,
+    dataset: "payments",
+    sinceUpdatedAt: 1_797_818_652_000,
+    untilUpdatedAt: 1_797_845_496_000,
+    maxRowUpdatedAt: 1_797_845_496_595,
+    rows: 238,
+    dollars: 42995399.69,
+    newRows: 238,
+    newDollars: 42995399.69,
+    dvRows: 237,
+    dvDollars: 42964352.09,
+    portalRowsBefore: 498131,
+    portalRowsAfter: 498368,
+    portalDollarsBefore: 122416256521.6,
+    portalDollarsAfter: 122459220873.69,
+    sampleRows: [{
+      rowId: "row-one", createdAt: 1_797_845_496_595, updatedAt: 1_797_845_496_595,
+      amount: 3900, voucherNumber: "PV1", checkDate: "12/15/2026",
+      contractNumber: "DV", vendor: "RICHARDS, KEVIN W",
+    }],
+    rowIds: ["row-one"],
+    rowIdsTruncated: true,
+  };
 
   function makeEl(id: string): any {
     const set = new Set<string>();
@@ -403,6 +667,7 @@ describe("browser shared-feed rendering (stubbed ConvexClient)", () => {
       "source-watch", "watch-check", "watch-status", "watch-built",
       "watch-src-contracts", "watch-src-payments", "watch-shared",
       "watch-shared-state", "watch-last-good", "watch-history", "watch-history-list",
+      "publication-diff", "pubdiff-list",
     ];
     const els: Record<string, any> = {};
     for (const id of ids) els[id] = makeEl(id);
@@ -469,6 +734,7 @@ describe("browser shared-feed rendering (stubbed ConvexClient)", () => {
     updates[0]({
       check: { startedAt: 1_700_000_100_000, state: "failed", finishedAt: 1_700_000_120_000 },
       history: [obs(1_700_000_100_000, 190000, 498200), obs(1_600_000_000_000, 189643, 498131)],
+      publications: [publication],
     });
     expect(els["watch-shared-state"].textContent).toContain("failed");
     expect(els["watch-shared-state"].textContent).toContain("previous good reading");
@@ -478,6 +744,13 @@ describe("browser shared-feed rendering (stubbed ConvexClient)", () => {
     expect(items).toContain("source"); // per-source update timestamps visible
     expect(els["watch-src-contracts"].querySelector(".watch-now").textContent).toContain("recorded");
     expect(els["watch-src-contracts"].querySelector(".watch-now").textContent).not.toContain("rows now");
+    const pubHtml = els["pubdiff-list"].innerHTML;
+    expect(pubHtml).toContain("238 payment rows created or revised");
+    expect(pubHtml).toContain("Net ledger movement");
+    expect(pubHtml).toContain("+$42,964,352.09");
+    expect(pubHtml).toContain("Gross publication activity and net movement differ");
+    expect(pubHtml).toContain("row-one");
+    expect(pubHtml).toContain("RICHARDS, KEVIN W");
 
     // Check now -> shared request accepted.
     await els["watch-check"]._handlers.click();

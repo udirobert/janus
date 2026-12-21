@@ -3,14 +3,29 @@
  * datasets behind this ledger. Native ESM: imported by docs/watch.js in the
  * browser and by convex/watch.ts in the backend.
  *
- * No other queries on city data: one row-count request plus one dataset
- * metadata request per source, per check.
+ * Ordinary checks stay small: one row-count request plus one dataset metadata
+ * request per source. Only when the payments dataset passes the stored
+ * publication watermark does the backend make the bounded diff reads below —
+ * compact aggregates plus at most 100 provenance rows, never a row mirror.
  */
 
 export const datasets = { contracts: "rsxa-ify5", payments: "s4vu-giwb" };
 
+/**
+ * The frozen ledger this site publishes. These values mirror docs/data/stats.json;
+ * the publication-diff watcher uses them only as the initial watermark before it
+ * has stored a batch of its own. They are snapshot constants, not live state.
+ */
+export const ledgerSnapshot = Object.freeze({
+  retrievedAtMs: Date.parse("2026-12-21T02:04:12+00:00"),
+  paymentsRows: 498_131,
+  paymentsDollars: 122_416_256_521.6,
+});
+
 const SITE = "https://data.cityofchicago.org";
 const MAX_UPDATED_AT_S = 8_640_000_000_000; // ~273k years in seconds — sanity bound
+const PUBLICATION_ROW_SAMPLE_LIMIT = 100;
+const PUBLICATION_DISPLAY_SAMPLE_LIMIT = 6;
 
 /**
  * @param {keyof typeof datasets} name
@@ -56,6 +71,170 @@ export async function readPortal() {
       readSource("payments", controller.signal),
     ]);
     return { contracts, payments };
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
+}
+
+/* ---------- publication-diff reads ---------- */
+
+function socrataUrl(id, params) {
+  const q = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) q.set(key, value);
+  return `${SITE}/resource/${id}.json?${q.toString()}`;
+}
+
+async function readSocrata(id, params, signal) {
+  const init = typeof window === "undefined" ? { signal } : { signal, cache: "no-store" };
+  const res = await fetch(socrataUrl(id, params), init);
+  if (!res.ok) throw new Error("Publication source unavailable");
+  return res.json();
+}
+
+function validCount(value) {
+  return typeof value === "string" && /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
+}
+
+function validMoney(value) {
+  return typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value) && Number.isFinite(Number(value));
+}
+
+function roundMoney(n) {
+  return Math.round(n * 100) / 100;
+}
+
+/** Parse the one-row aggregate shape count(*)+sum(amount) returns. */
+function readAggregate(body) {
+  if (!Array.isArray(body) || body.length !== 1) throw new Error("Invalid publication aggregate");
+  const row = body[0] ?? {};
+  if (!validCount(row.rows)) throw new Error("Invalid publication aggregate");
+  const rows = Number(row.rows);
+  // sum() is null on an empty set; otherwise it must be a decimal string.
+  if (rows === 0 && row.dollars == null) return { rows, dollars: 0 };
+  if (!validMoney(row.dollars)) throw new Error("Invalid publication aggregate");
+  return { rows, dollars: roundMoney(Number(row.dollars)) };
+}
+
+function readMaxRowUpdatedAt(body, rows) {
+  const raw = body[0]?.max_updated_at;
+  if (rows === 0 && raw == null) return null;
+  const ms = Date.parse(raw);
+  if (!Number.isFinite(ms)) throw new Error("Invalid publication watermark row");
+  return ms;
+}
+
+function isoMs(ms) {
+  return new Date(ms).toISOString();
+}
+
+function optionalString(value) {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+/**
+ * Read a compact summary of payment rows created or revised since a watermark.
+ * This intentionally does not mirror the dataset into Convex: four small
+ * aggregate reads plus at most 100 provenance rows. The caller supplies the
+ * portal row count it just observed; if the whole-dataset aggregate disagrees,
+ * the read is treated as inconsistent and retried on a later check rather than
+ * writing a batch whose endpoints do not line up.
+ *
+ * @param {{
+ *   sinceUpdatedAt: number,
+ *   untilUpdatedAt: number,
+ *   portalRowsBefore: number,
+ *   portalRowsAfter: number,
+ *   portalDollarsBefore: number,
+ * }} args timestamps in epoch ms; sinceUpdatedAt is exclusive
+ */
+export async function readPaymentPublication(args) {
+  const { sinceUpdatedAt, untilUpdatedAt, portalRowsBefore, portalRowsAfter, portalDollarsBefore } = args;
+  for (const n of [sinceUpdatedAt, untilUpdatedAt, portalRowsBefore, portalRowsAfter, portalDollarsBefore]) {
+    if (!Number.isFinite(n) || n < 0) throw new Error("Invalid publication watermark");
+  }
+  const id = datasets.payments;
+  const sinceIso = isoMs(sinceUpdatedAt);
+  const updatedWhere = `:updated_at > '${sinceIso}'`;
+  const aggregateSelect = "count(*) as rows,sum(amount) as dollars";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const [updatedBody, createdBody, dvBody, rowsBody, portalTotalBody] = await Promise.all([
+      readSocrata(id, {
+        $select: `${aggregateSelect},max(:updated_at) as max_updated_at`,
+        $where: updatedWhere,
+      }, controller.signal),
+      readSocrata(id, {
+        $select: aggregateSelect,
+        $where: `${updatedWhere} AND :created_at > '${sinceIso}'`,
+      }, controller.signal),
+      readSocrata(id, {
+        $select: aggregateSelect,
+        $where: `${updatedWhere} AND contract_number='DV'`,
+      }, controller.signal),
+      readSocrata(id, {
+        $select: ":id,:created_at,:updated_at,voucher_number,amount,check_date,department_name,contract_number,vendor_name",
+        $where: updatedWhere,
+        $order: ":updated_at ASC",
+        $limit: String(PUBLICATION_ROW_SAMPLE_LIMIT),
+      }, controller.signal),
+      readSocrata(id, { $select: aggregateSelect }, controller.signal),
+    ]);
+
+    const updated = readAggregate(updatedBody);
+    const maxRowUpdatedAt = readMaxRowUpdatedAt(updatedBody, updated.rows);
+    const created = readAggregate(createdBody);
+    const dv = readAggregate(dvBody);
+    const portalTotal = readAggregate(portalTotalBody);
+    if (portalTotal.rows !== portalRowsAfter) {
+      throw new Error("Portal changed during publication read");
+    }
+    if (!Array.isArray(rowsBody)) throw new Error("Invalid publication rows");
+
+    const parsedRows = rowsBody.map((raw) => {
+      const rowId = raw?.[":id"];
+      const createdAt = Date.parse(raw?.[":created_at"]);
+      const updatedAt = Date.parse(raw?.[":updated_at"]);
+      if (typeof rowId !== "string" || !rowId || !Number.isFinite(createdAt) || !Number.isFinite(updatedAt)) {
+        throw new Error("Invalid publication row");
+      }
+      const out = { rowId, createdAt, updatedAt };
+      const amount = raw.amount;
+      if (validMoney(amount)) out.amount = roundMoney(Number(amount));
+      const fields = {
+        voucherNumber: "voucher_number",
+        checkDate: "check_date",
+        department: "department_name",
+        contractNumber: "contract_number",
+        vendor: "vendor_name",
+      };
+      for (const [to, from] of Object.entries(fields)) {
+        const value = optionalString(raw[from]);
+        if (value !== undefined) out[to] = value;
+      }
+      return out;
+    });
+
+    return {
+      dataset: "payments",
+      sinceUpdatedAt,
+      untilUpdatedAt,
+      maxRowUpdatedAt,
+      rows: updated.rows,
+      dollars: updated.dollars,
+      newRows: created.rows,
+      newDollars: created.dollars,
+      dvRows: dv.rows,
+      dvDollars: dv.dollars,
+      portalRowsBefore,
+      portalRowsAfter,
+      portalDollarsBefore,
+      portalDollarsAfter: portalTotal.dollars,
+      sampleRows: parsedRows.slice(0, PUBLICATION_DISPLAY_SAMPLE_LIMIT),
+      rowIds: parsedRows.map((r) => r.rowId),
+      rowIdsTruncated: updated.rows > parsedRows.length,
+    };
   } finally {
     clearTimeout(timer);
     controller.abort();

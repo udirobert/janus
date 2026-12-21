@@ -23,6 +23,39 @@ export default defineSchema({
     payments: sourceReading,
   }).index("by_checkedAt", ["checkedAt"]),
 
+  // Compact publication deltas: what the live payments portal created or revised
+  // since the previous watermark. This is a watchdog feed, not a row mirror.
+  publicationBatches: defineTable({
+    dataset: v.literal("payments"),
+    observedAt: v.number(),
+    sinceUpdatedAt: v.number(),
+    untilUpdatedAt: v.number(),
+    maxRowUpdatedAt: v.union(v.null(), v.number()),
+    rows: v.number(),
+    dollars: v.number(),
+    newRows: v.number(),
+    newDollars: v.number(),
+    dvRows: v.number(),
+    dvDollars: v.number(),
+    portalRowsBefore: v.number(),
+    portalRowsAfter: v.number(),
+    portalDollarsBefore: v.number(),
+    portalDollarsAfter: v.number(),
+    sampleRows: v.array(v.object({
+      rowId: v.string(),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+      amount: v.optional(v.number()),
+      voucherNumber: v.optional(v.string()),
+      checkDate: v.optional(v.string()),
+      department: v.optional(v.string()),
+      contractNumber: v.optional(v.string()),
+      vendor: v.optional(v.string()),
+    })),
+    rowIds: v.array(v.string()),
+    rowIdsTruncated: v.boolean(),
+  }).index("by_dataset_until", ["dataset", "untilUpdatedAt"]),
+
   // Reader annotations — moderated context/correction notes beside ledger entries.
   annotations: defineTable({
     targetType: v.union(v.literal("vendor"), v.literal("contract")),
@@ -30,6 +63,7 @@ export default defineSchema({
     targetLabel: v.string(),
     kind: v.union(v.literal("context"), v.literal("correction"), v.literal("question")),
     body: v.string(),
+    evidence: v.optional(v.string()),
     name: v.string(),
     status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
     submittedAt: v.number(),

@@ -19,6 +19,18 @@ const fmtTime = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: "med
 
 const KIND_LABEL = { context: "Context", correction: "Correction", question: "Question" };
 
+function evidenceHtml(evidence, className = "note-evidence") {
+  if (!evidence) return "";
+  let linked = null;
+  try {
+    const url = new URL(evidence);
+    if (url.protocol === "https:" || url.protocol === "http:") linked = url.href;
+  } catch { /* source references do not have to be URLs */ }
+  return `<p class="${className}">Evidence/source: ${linked
+    ? `<a href="${esc(linked)}" target="_blank" rel="noopener nofollow">${esc(evidence)}</a>`
+    : esc(evidence)}</p>`;
+}
+
 let clientPromise = null;
 // Only one vendor detail is visible at a time; re-rendering wipes the DOM but
 // not the client's subscriptions, so every mount retires the previous ones.
@@ -82,6 +94,8 @@ export async function mountAnnotations(anchor, target) {
         </label>
         <textarea name="body" rows="4" maxlength="2000" required
           placeholder="What should a reader know about this entry? Sources help. 20 characters minimum."></textarea>
+        <input name="evidence" type="text" maxlength="300"
+          placeholder="Evidence/source (optional — URL, dataset row, statute, document)" autocomplete="off" />
         <div class="notes-row">
           <input name="name" type="text" maxlength="60" placeholder="Name (optional)" autocomplete="off" />
           <input name="hp" type="text" class="notes-hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
@@ -102,6 +116,7 @@ export async function mountAnnotations(anchor, target) {
           <div class="note-head"><span class="pill pill-${esc(n.kind)}">${esc(KIND_LABEL[n.kind] || n.kind)}</span>
             <span class="note-who">${esc(n.name)} · ${esc(fmtTime(n.submittedAt))}</span></div>
           <div class="note-body">${esc(n.body)}</div>
+          ${evidenceHtml(n.evidence)}
         </div>`).join("")
       : `<p class="explain">No reader notes yet.</p>`;
   };
@@ -129,6 +144,7 @@ export async function mountAnnotations(anchor, target) {
         targetLabel: target.targetLabel,
         kind: form.kind.value,
         body: form.body.value,
+        evidence: form.evidence.value || undefined,
         name: form.name.value || undefined,
         honeypot: form.hp.value || undefined,
       });
@@ -156,11 +172,13 @@ export async function mountRecentNotes(after) {
   if (!client || !after.isConnected) return;
 
   const section = document.createElement("section");
+  section.id = "reader-notes";
   section.className = "notes-feed";
   section.innerHTML = `
     <h2>Reader notes <span class="notes-feed-live">live</span></h2>
     <p class="explain">Context, corrections and questions readers attach to ledger entries — moderated before publication, delivered to every open browser the moment they are approved.</p>
-    <div class="notes-feed-list"><p class="explain">Loading…</p></div>`;
+    <div class="notes-feed-list"><p class="explain">Loading…</p></div>
+    <div class="moderation-log"><p class="explain">Loading the public moderation ledger…</p></div>`;
   after.insertAdjacentElement("afterend", section);
 
   const listEl = section.querySelector(".notes-feed-list");
@@ -173,6 +191,7 @@ export async function mountRecentNotes(after) {
             <span class="pill pill-${esc(n.kind)}">${esc(KIND_LABEL[n.kind] || n.kind)}</span>
             <span class="feed-target">${href ? `<a href="${href}">${label}</a>` : label}</span>
             <span class="feed-body">${esc(n.body.length > 220 ? n.body.slice(0, 217) + "…" : n.body)}</span>
+            ${evidenceHtml(n.evidence, "feed-evidence")}
             <span class="feed-who">${esc(n.name)} · ${esc(fmtTime(n.submittedAt))}</span>
           </div>`;
         }).join("")
@@ -182,6 +201,22 @@ export async function mountRecentNotes(after) {
   client.onUpdate("annotations:recentApproved", {},
     (notes) => { if (listEl.isConnected) render(notes); },
     () => { if (listEl.isConnected) listEl.innerHTML = `<p class="explain">Notes feed disconnected.</p>`; });
+
+  const modEl = section.querySelector(".moderation-log");
+  const renderModeration = (summary) => {
+    const count = (n) => n.toLocaleString();
+    const events = summary.events.map((event) => `<li>
+      <strong class="mod-decision mod-${esc(event.decision)}">${esc(event.decision)}</strong>
+      ${esc(KIND_LABEL[event.kind] || event.kind)} on <span class="mod-target">${esc(event.targetLabel)}</span>
+      <span class="mod-when">${esc(fmtTime(event.moderatedAt))}</span>
+    </li>`).join("");
+    modEl.innerHTML = `
+      <p class="moderation-counts">Public moderation ledger: ${count(summary.approved)} approved · ${count(summary.rejected)} rejected · ${count(summary.pending)} awaiting review. Decisions are visible; rejected text is not.${summary.capped ? " Counts may be truncated at 1,000 per status." : ""}</p>
+      ${events ? `<details class="moderation-events"><summary>Recent moderation decisions</summary><ol>${events}</ol></details>` : ""}`;
+  };
+  client.onUpdate("annotations:moderationSummary", {},
+    (summary) => { if (modEl.isConnected) renderModeration(summary); },
+    () => { if (modEl.isConnected) modEl.innerHTML = `<p class="explain">Moderation ledger disconnected.</p>`; });
 }
 
 /* ---------- approved-count badges (vendor list) ---------- */

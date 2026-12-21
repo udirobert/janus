@@ -2,12 +2,13 @@ import { v } from "convex/values";
 import {
   internalAction,
   internalMutation,
+  internalQuery,
   mutation,
   query,
 } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { readPortal } from "../docs/portal.js";
+import { ledgerSnapshot, readPaymentPublication, readPortal } from "../docs/portal.js";
 import { reportEvent } from "./sentry.js";
 
 const COOLDOWN_MS = 5 * 60 * 1000;
@@ -16,8 +17,75 @@ const HISTORY_LIMIT = 6;
 const sourceReading = v.object({ rows: v.number(), updatedAt: v.number() });
 const readingPair = v.object({ contracts: sourceReading, payments: sourceReading });
 
+const publicationSampleRow = v.object({
+  rowId: v.string(),
+  createdAt: v.number(),
+  updatedAt: v.number(),
+  amount: v.optional(v.number()),
+  voucherNumber: v.optional(v.string()),
+  checkDate: v.optional(v.string()),
+  department: v.optional(v.string()),
+  contractNumber: v.optional(v.string()),
+  vendor: v.optional(v.string()),
+});
+
+// The external reader returns this without observedAt; finish stamps that in
+// the same transaction as the observation so a batch can never be half-written.
+const publicationReading = v.object({
+  dataset: v.literal("payments"),
+  sinceUpdatedAt: v.number(),
+  untilUpdatedAt: v.number(),
+  maxRowUpdatedAt: v.union(v.null(), v.number()),
+  rows: v.number(),
+  dollars: v.number(),
+  newRows: v.number(),
+  newDollars: v.number(),
+  dvRows: v.number(),
+  dvDollars: v.number(),
+  portalRowsBefore: v.number(),
+  portalRowsAfter: v.number(),
+  portalDollarsBefore: v.number(),
+  portalDollarsAfter: v.number(),
+  sampleRows: v.array(publicationSampleRow),
+  rowIds: v.array(v.string()),
+  rowIdsTruncated: v.boolean(),
+});
+const publicationView = v.object({
+  observedAt: v.number(),
+  ...publicationReading.fields,
+});
+
 type Reading = { rows: number; updatedAt: number };
 type Pair = { contracts: Reading; payments: Reading };
+type PublicationReading = {
+  dataset: "payments";
+  sinceUpdatedAt: number;
+  untilUpdatedAt: number;
+  maxRowUpdatedAt: number | null;
+  rows: number;
+  dollars: number;
+  newRows: number;
+  newDollars: number;
+  dvRows: number;
+  dvDollars: number;
+  portalRowsBefore: number;
+  portalRowsAfter: number;
+  portalDollarsBefore: number;
+  portalDollarsAfter: number;
+  sampleRows: Array<{
+    rowId: string;
+    createdAt: number;
+    updatedAt: number;
+    amount?: number;
+    voucherNumber?: string;
+    checkDate?: string;
+    department?: string;
+    contractNumber?: string;
+    vendor?: string;
+  }>;
+  rowIds: string[];
+  rowIdsTruncated: boolean;
+};
 
 function samePair(a: Pair | null | undefined, b: Pair): boolean {
   if (!a) return false;
@@ -34,6 +102,50 @@ async function latestObservation(ctx: QueryCtx | MutationCtx) {
     .take(1);
   return row ?? null;
 }
+
+/**
+ * Internal: the exclusive row-updated-at watermark and portal totals at the
+ * end of the last compact diff. Before the first diff, the frozen ledger
+ * snapshot is the baseline — that is what lets a fresh deployment backfill the
+ * batch Chicago has already published since the static ledger was built.
+ */
+export const publicationCursor = internalQuery({
+  args: {},
+  returns: v.object({
+    sinceUpdatedAt: v.number(),
+    rowsBefore: v.number(),
+    dollarsBefore: v.number(),
+    bootstrapped: v.boolean(),
+  }),
+  handler: async (ctx) => {
+    const [latest] = await ctx.db
+      .query("publicationBatches")
+      .withIndex("by_dataset_until", (q) => q.eq("dataset", "payments"))
+      .order("desc")
+      .take(1);
+    if (!latest) {
+      return {
+        sinceUpdatedAt: ledgerSnapshot.retrievedAtMs,
+        rowsBefore: ledgerSnapshot.paymentsRows,
+        dollarsBefore: ledgerSnapshot.paymentsDollars,
+        bootstrapped: true,
+      };
+    }
+    return {
+      // rowsUpdatedAt is whole-second metadata while row :updated_at carries
+      // milliseconds; keep the maximum so the next read cannot re-ingest rows
+      // from the batch that established the cursor.
+      sinceUpdatedAt: Math.max(
+        latest.sinceUpdatedAt,
+        latest.untilUpdatedAt,
+        latest.maxRowUpdatedAt ?? 0,
+      ),
+      rowsBefore: latest.portalRowsAfter,
+      dollarsBefore: latest.portalDollarsAfter,
+      bootstrapped: false,
+    };
+  },
+});
 
 /**
  * Shared starter for the public mutation and the cron tick. One check per
@@ -84,6 +196,7 @@ export const status = query({
         payments: sourceReading,
       }),
     ),
+    publications: v.array(publicationView),
   }),
   handler: async (ctx) => {
     const check = await ctx.db
@@ -95,6 +208,11 @@ export const status = query({
       .withIndex("by_checkedAt")
       .order("desc")
       .take(HISTORY_LIMIT);
+    const publications = await ctx.db
+      .query("publicationBatches")
+      .withIndex("by_dataset_until", (q) => q.eq("dataset", "payments"))
+      .order("desc")
+      .take(5);
     return {
       check: check
         ? { startedAt: check.startedAt, state: check.state, finishedAt: check.finishedAt }
@@ -104,6 +222,7 @@ export const status = query({
         contracts,
         payments,
       })),
+      publications: publications.map(({ _id, _creationTime, ...batch }) => batch),
     };
   },
 });
@@ -124,21 +243,46 @@ export const tick = internalMutation({
 
 /**
  * Internal: perform the actual portal read off the mutation transaction.
- * Only readPortal's own errors become a failed check. The outcome is
- * recorded before the best-effort Sentry delivery so a Sentry outage can
- * never leave a check stuck 'checking' or alter its status.
+ * When the payments dataset has moved past the compact-diff watermark, read
+ * that diff too; a diff failure fails the check without advancing the watermark,
+ * so the next run retries it. The outcome is recorded before the best-effort
+ * Sentry delivery so a Sentry outage can never leave a check stuck 'checking'
+ * or alter its status.
  */
 export const poll = internalAction({
   args: { startedAt: v.number() },
   returns: v.null(),
   handler: async (ctx, { startedAt }) => {
     let result: Pair | null = null;
+    let publication: PublicationReading | null = null;
     try {
       result = await readPortal();
     } catch {
       result = null;
     }
-    const outcome = await ctx.runMutation(internal.watch.finish, { startedAt, result });
+    if (result) {
+      const cursor = await ctx.runQuery(internal.watch.publicationCursor, {});
+      if (result.payments.updatedAt > cursor.sinceUpdatedAt) {
+        try {
+          publication = (await readPaymentPublication({
+            sinceUpdatedAt: cursor.sinceUpdatedAt,
+            untilUpdatedAt: result.payments.updatedAt,
+            portalRowsBefore: cursor.rowsBefore,
+            portalRowsAfter: result.payments.rows,
+            portalDollarsBefore: cursor.dollarsBefore,
+          })) as PublicationReading;
+        } catch {
+          // A half-observed republication is worse than no observation: fail
+          // the check so the next cron/user check retries the same watermark.
+          result = null;
+        }
+      }
+    }
+    const outcome = await ctx.runMutation(internal.watch.finish, {
+      startedAt,
+      result,
+      publication: result ? publication : null,
+    });
     // Best-effort and isolated from status: one event on failure, one when a
     // later check recovers. Quiet runs send nothing.
     if (outcome === "failed") await reportEvent("Chicago source check failed");
@@ -158,14 +302,18 @@ export const poll = internalAction({
  * 'failed', 'ok', or 'recovered' (ok after a failed check).
  */
 export const finish = internalMutation({
-  args: { startedAt: v.number(), result: v.union(readingPair, v.null()) },
+  args: {
+    startedAt: v.number(),
+    result: v.union(readingPair, v.null()),
+    publication: v.optional(v.union(publicationReading, v.null())),
+  },
   returns: v.union(
     v.literal("stale"),
     v.literal("failed"),
     v.literal("ok"),
     v.literal("recovered"),
   ),
-  handler: async (ctx, { startedAt, result }) => {
+  handler: async (ctx, { startedAt, result, publication }) => {
     const check = await ctx.db
       .query("checks")
       .withIndex("by_key", (q) => q.eq("key", "portal"))
@@ -181,6 +329,23 @@ export const finish = internalMutation({
       lastFinishedState: result ? "ok" : "failed",
     });
     if (result) {
+      if (publication) {
+        // The active-check singleton makes duplicates unlikely, but the unique
+        // dataset+until lookup keeps a retried stale edge from writing the same
+        // republication twice. Publication batches are append-only evidence.
+        const existing = await ctx.db
+          .query("publicationBatches")
+          .withIndex("by_dataset_until", (q) =>
+            q.eq("dataset", "payments").eq("untilUpdatedAt", publication.untilUpdatedAt),
+          )
+          .unique();
+        if (!existing) {
+          await ctx.db.insert("publicationBatches", {
+            ...publication,
+            observedAt: finishedAt,
+          });
+        }
+      }
       const latest = await latestObservation(ctx);
       if (!samePair(latest, result)) {
         await ctx.db.insert("observations", {
