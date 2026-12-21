@@ -37,8 +37,8 @@ Data sources (free, no key, City of Chicago Socrata API):
 
 ## How Fireworks Nexus was used
 
-1. **Coding agent**: this project was built in-window through an AI coding-harness workflow routed through Fireworks Nexus (see Analytics → Usage in the private submission materials).
-2. **In-product advisory layer**: `pipeline/advisory.py` sends *already-computed deterministic aggregates* to Nexus (`model: auto`, `x-nexus-providers: fireworks`) and stores short plain-language readings for the overview and top vendors. Every such passage is labeled **advisory — model-generated, not evidence** in the UI. The model interprets numbers; it never measures, and it is structurally incapable of changing a single figure. Per-call receipts (served model, tokens, cost) are in `data/advisory_receipts.json`.
+1. **Coding harness**: the verification tooling (`pipeline/check.py`) was written in-window by a Nexus-connected coding agent (Claude Code routed through Fireworks), invoked non-interactively against this repo; the session usage is visible in the Nexus dashboard (see the private submission screenshots). The remaining pipeline/frontend code was written by a different coding agent (Devin) in the same window — disclosed here rather than implied.
+2. **In-product advisory layer**: `pipeline/advisory.py` and `pipeline/advisory_topup.py` send *already-computed deterministic aggregates* to Nexus (`model: auto`, `x-nexus-providers: fireworks`, served by `deepseek-v4p1-flash-1214-ultrafast` on this account) and store short plain-language readings for the overview and top vendors. Every such passage is labeled **advisory — model-generated, not evidence** in the UI. The model interprets numbers; it never measures, and it is structurally incapable of changing a single figure. Per-call receipts (served model, tokens, cost) are in `data/advisory_receipts.json`.
 
 ## Integrity rules
 

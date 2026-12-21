@@ -4,7 +4,7 @@
 
 Janus joins Chicago's contract register to its payment record: 48% of payment transactions — $21.8B — carry no contract at all. Both faces of public money, one evidence ledger.
 
-(count: 180 chars exactly — verify before paste)
+(176 chars — under the 180 limit)
 
 ## User actions, in order
 
@@ -18,6 +18,6 @@ Janus joins Chicago's contract register to its payment record: 48% of payment tr
 - [x] Pipeline reproducible: pull.py + build.py, zero-dep Python
 - [x] Repo public: udirobert/janus
 - [x] Pages enabled on /docs
-- [ ] Browser smoke test of live site (in progress)
+- [x] Browser smoke test of live site — all views render, zero console errors
 - [ ] Video recorded (user)
 - [ ] Submitted (user)

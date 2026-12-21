@@ -1,13 +1,13 @@
 # Janus — Fireworks Ultra-fast Buildathon entry
 
-Working title: **Janus** (changeable). Concept: *Every dollar Chicago
+Name: **Janus** — contracts look forward, payments look back; one gaze joining both. Concept: *Every dollar Chicago
 pays out, tied to the contract it came from — and the half that isn't.*
 
 - Event: Fireworks Ultra-fast Buildathon, Dec 14–20 2026, submissions due
-  Mon Dec 21 07:59 UTC (Sun Dec 20 11:59 PM PT)
+  Mon Dec 21 04:59 UTC (corrected)
 - Track: **Indie** (public-goods/observatory framing) — revisit if we pitch a
   newsroom/civic-tech customer and want Startup
-- Status: spec, pre-build. Build must happen through Nexus-connected agents
+- Status: BUILT in-window on Dec 21 (compressed final-day build); spec below is the original plan. Build must happen through Nexus-connected agents
   (`nexus claude` / `nexus codex` / `nexus opencode`) — this repo's code is
   the submission, so Nexus usage must map to it.
 

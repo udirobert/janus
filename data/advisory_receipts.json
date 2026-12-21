@@ -277,5 +277,167 @@
   "prompt_tokens": 221,
   "completion_tokens": 726,
   "total_tokens": 947
+ },
+ {
+  "subject": "BLUE CROSS BLUE SHIELD",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1139.6,
+  "total_tokens": 614
+ },
+ {
+  "subject": "MUNICIPAL EMPLOYEE PENSION FD",
+  "served_model": "glm-5p3-flash",
+  "latency_ms": 2292.7,
+  "total_tokens": 332
+ },
+ {
+  "subject": "F H PASCHEN S N NIELSEN ASSOCIATES",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1297.9,
+  "total_tokens": 651
+ },
+ {
+  "subject": "CAREMARK",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1107.3,
+  "total_tokens": 661
+ },
+ {
+  "subject": "COOK COUNTY TREASURER",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 907.5,
+  "total_tokens": 688
+ },
+ {
+  "subject": "POLICEMENS A B FUND",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1044.9,
+  "total_tokens": 627
+ },
+ {
+  "subject": "BOARD OF EDUCATION OF THE CITY OF CHICAGO",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1233.2,
+  "total_tokens": 661
+ },
+ {
+  "subject": "AUSTIN POWER PARTNERS",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1409.4,
+  "total_tokens": 880
+ },
+ {
+  "subject": "BENCHMARK CONSTRUCTION",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1179.8,
+  "total_tokens": 689
+ },
+ {
+  "subject": "CHICAGO TRANSITY AUTHORITY",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1328.9,
+  "total_tokens": 796
+ },
+ {
+  "subject": "NATIONWIDE RETIREMENT SOLUTION",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1242.4,
+  "total_tokens": 447
+ },
+ {
+  "subject": "WALSH CONSTRUCTION COMPANY II",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1069.5,
+  "total_tokens": 670
+ },
+ {
+  "subject": "ALLIED WASTE TRANSPORTATION",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1211.1,
+  "total_tokens": 598
+ },
+ {
+  "subject": "BIGANE PAVING",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1236.2,
+  "total_tokens": 666
+ },
+ {
+  "subject": "CONSTELLATION NEWENERGY",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1068.4,
+  "total_tokens": 614
+ },
+ {
+  "subject": "ZIONS BANK",
+  "served_model": "glm-5p3-flash",
+  "latency_ms": 2399.9,
+  "total_tokens": 303
+ },
+ {
+  "subject": "FIREMENS ANNUITY BENEFIT FUND",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1304.7,
+  "total_tokens": 677
+ },
+ {
+  "subject": "GRANITE CONSTRUCTION",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 2304.4,
+  "total_tokens": 805
+ },
+ {
+  "subject": "AOR TRANSIT",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 998.8,
+  "total_tokens": 526
+ },
+ {
+  "subject": "KENNY CONSTRUCTION",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1143.8,
+  "total_tokens": 838
+ },
+ {
+  "subject": "GENUINE PARTS",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1633.1,
+  "total_tokens": 764
+ },
+ {
+  "subject": "AECOM HUNT CLAYCO A JOINT VENTURE",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1451.6,
+  "total_tokens": 722
+ },
+ {
+  "subject": "TURNER PASCHEN AVIATION PARTNERS",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1125.5,
+  "total_tokens": 767
+ },
+ {
+  "subject": "U S BANK N A",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 923.7,
+  "total_tokens": 605
+ },
+ {
+  "subject": "MUNICIPAL EMPLOYEES ANNUITY AND BENEFIT FUND OF CHICAGO",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 1746.4,
+  "total_tokens": 596
+ },
+ {
+  "subject": "SKYLINE MANAGEMENT GROUP O HARE",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 891.6,
+  "total_tokens": 612
+ },
+ {
+  "subject": "MOTOROLA SOLUTIONS",
+  "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+  "latency_ms": 76442.9,
+  "total_tokens": 629
  }
 ]
