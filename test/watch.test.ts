@@ -281,6 +281,18 @@ describe("convex watcher", () => {
     expect((await t.query(api.watch.status)).check?.state).toBe("failed");
   });
 
+  it("verify action sends a verification event through the same path, and reports false without a DSN", async () => {
+    process.env.SENTRY_DSN = VALID_DSN;
+    const t = convexTest(schema, modules);
+    const portal = mockPortal(base);
+    expect(await t.action(internal.sentry.verify)).toBe(true);
+    expect(portal.sentryCalls).toHaveLength(1);
+    expect(portal.sentryCalls[0].body).toContain("Janus Sentry verification event");
+
+    delete process.env.SENTRY_DSN;
+    expect(await t.action(internal.sentry.verify)).toBe(false);
+  });
+
   it("logs instead of silently disabling reporting when the DSN is set but unrecognized", async () => {
     // A legacy DSN host (no .ingest) is the realistic misconfiguration.
     process.env.SENTRY_DSN = "https://0123456789abcdef0123456789abcdef@o42.sentry.io/987";

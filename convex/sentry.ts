@@ -8,7 +8,8 @@
  * Anything else is ignored rather than trusted.
  */
 
-import { env } from "./_generated/server";
+import { v } from "convex/values";
+import { env, internalAction } from "./_generated/server";
 
 const DSN_HOST = /^[a-z0-9-]+\.ingest(?:\.[a-z0-9-]+)?\.sentry\.io$/;
 const PUBLIC_KEY = /^[0-9a-f]{32}$/i;
@@ -45,7 +46,10 @@ export function parseDsn(dsn: string | undefined):
 }
 
 /** Fire-and-forget: resolves false instead of throwing on any failure. */
-export async function reportCheckFailure(dsn?: string): Promise<boolean> {
+export async function reportCheckFailure(
+  dsn?: string,
+  message = "Chicago source check failed",
+): Promise<boolean> {
   const configured = dsn ?? env.SENTRY_DSN;
   const parsed = parseDsn(configured);
   if (!parsed) {
@@ -64,7 +68,7 @@ export async function reportCheckFailure(dsn?: string): Promise<boolean> {
     JSON.stringify({ type: "event", content_type: "application/json" }),
     JSON.stringify({
       event_id: eventId,
-      message: "Chicago source check failed",
+      message,
       level: "error",
       platform: "other",
       timestamp: Date.now() / 1000,
@@ -84,3 +88,14 @@ export async function reportCheckFailure(dsn?: string): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Internal: send one event so a deployment's Sentry wiring can be checked
+ * end to end — `npx convex run sentry:verify --prod`. Returns whether the
+ * ingestion endpoint accepted it; false when the DSN is unset or unusable.
+ */
+export const verify = internalAction({
+  args: {},
+  returns: v.boolean(),
+  handler: () => reportCheckFailure(undefined, "Janus Sentry verification event"),
+});

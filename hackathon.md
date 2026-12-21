@@ -18,7 +18,7 @@
 ## Partner evidence
 
 - **Convex:** Deployed to production (`enduring-cobra-684`). Optional shared source checks, six-hour cron, and reactive history of the last six distinct readings. The cron ran on its own after deploy and recorded the live portal reading (189,643 contracts / 498,131 payments rows); the browser feed updates without a refresh (`convex/schema.ts`, `convex/watch.ts`, `convex/crons.ts`, `docs/watch.js`, `docs/index.html`).
-- **Sentry:** Optional server-side failure reports for portal checks. Disabled unless `SENTRY_DSN` is set (unset on the production deployment); delivery tested with a mock, and a set-but-unrecognized DSN now logs instead of failing silently (`convex/sentry.ts`, `convex/watch.ts`, `test/watch.test.ts`).
+- **Sentry:** Connected on the production deployment — a failed portal check posts one sanitized event over Sentry's HTTPS envelope endpoint, no SDK. Delivery verified against the live project: event "Janus Sentry verification event" landed as issue `JANUS-1` (`npx convex run sentry:verify --prod`). The DSN lives in the deployment env only, never the repo; an unset DSN disables reporting, and a set-but-unrecognized DSN logs instead of failing silently (`convex/sentry.ts`, `convex/watch.ts`, `test/watch.test.ts`).
 
 ## Log
 
@@ -33,3 +33,6 @@ Added recovery for stalled checks and unavailable shared feeds. Tested the sched
 
 ### 2026-12-21 - working tree (deployment)
 Deployed the shared monitor to production and pointed the published page at it. The cron fired on its own and stored the current portal reading; repeated identical readings store no duplicate rows. A DSN that is set but malformed now logs rather than disabling reports silently (`convex/sentry.ts`, `docs/index.html`, `hackathon.md`, `test/watch.test.ts`).
+
+### 2026-12-21 - working tree (Sentry)
+Connected Sentry on production and added a one-shot verification action so the wiring can be checked end to end. The verification event arrived in the project as `JANUS-1` (`convex/sentry.ts`, `test/watch.test.ts`).
