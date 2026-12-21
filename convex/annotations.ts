@@ -112,6 +112,31 @@ export const pendingCount = query({
   },
 });
 
+
+/** Public: approved-note counts per target — powers the badges in the vendor list. */
+export const approvedCounts = query({
+  args: {},
+  returns: v.array(v.object({
+    targetType,
+    targetKey: v.string(),
+    count: v.number(),
+  })),
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("annotations")
+      .withIndex("by_status", (q) => q.eq("status", "approved"))
+      .collect();
+    const counts = new Map<string, { targetType: "vendor" | "contract"; targetKey: string; count: number }>();
+    for (const r of rows) {
+      const id = `${r.targetType}:${r.targetKey}`;
+      const existing = counts.get(id);
+      if (existing) existing.count += 1;
+      else counts.set(id, { targetType: r.targetType, targetKey: r.targetKey, count: 1 });
+    }
+    return [...counts.values()];
+  },
+});
+
 /** Public: submit a note. It enters the review queue; it is not public yet. */
 export const submit = mutation({
   args: {

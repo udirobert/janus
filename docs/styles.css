@@ -300,3 +300,10 @@ footer { border-top: 1px solid var(--rule); padding: 22px 32px; font-size: 12.5p
   table.mini tbody, table.mini thead, #depttable tbody, #depttable thead, #awardtable tbody, #awardtable thead,
   #dv-payments tbody, #dv-payments thead, #dv-vendors tbody, #dv-vendors thead { display: table; width: 100%; min-width: 430px; }
 }
+
+/* ---------- note badges ---------- */
+.note-badge {
+  display: inline-block; font-size: .68rem; font-weight: 600; color: #2c4a6b;
+  background: #e8eef4; border-radius: 999px; padding: 1px 8px; margin-left: 8px;
+  vertical-align: middle; white-space: nowrap;
+}

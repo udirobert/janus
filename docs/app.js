@@ -27,6 +27,23 @@ async function mountOverviewNotes() {
   } catch { /* optional layer */ }
 }
 
+let noteCountsStarted = false;
+async function ensureNoteCounts() {
+  if (noteCountsStarted) return;
+  noteCountsStarted = true;
+  try {
+    if (!annotationsModule) annotationsModule = await import("./annotations.js");
+    await annotationsModule.startNoteCounts(() => {
+      const v = document.getElementById("view-vendors");
+      if (v && !v.classList.contains("hidden") && vindex) renderVendors();
+    });
+  } catch { /* optional layer */ }
+}
+function noteBadge(key) {
+  const n = annotationsModule ? annotationsModule.noteCountFor(key) : 0;
+  return n > 0 ? ` <span class="note-badge" title="${n} published reader note${n === 1 ? "" : "s"}">${n} note${n === 1 ? "" : "s"}</span>` : "";
+}
+
 async function mountVendorNotes(box, target) {
   try {
     if (!annotationsModule) annotationsModule = await import("./annotations.js");
@@ -149,6 +166,7 @@ async function renderUncontracted() {
 /* ---------- vendors ---------- */
 let vindex = null, vdetails = null;
 async function renderVendors() {
+  ensureNoteCounts();
   const data = await load("vendors.json");
   vindex = data.vendors;
   vdetails = (await load("vendor_details.json")).vendors;
@@ -163,7 +181,7 @@ async function renderVendors() {
   }
   box.innerHTML = rows.map(r =>
     `<div class="vrow" onclick="goVendor('${encodeURIComponent(r[0])}')">
-       <div>${esc(cap(r[1]))}</div>
+       <div>${esc(cap(r[1]))}${noteBadge(r[0])}</div>
        <div class="amt">${fmtMoney(r[2])}</div>
        <div class="dv">DV ${r[2] > 0 ? pct(r[3] / r[2]) : "—"}</div>
        <div class="cnt">${r[4].toLocaleString()} payments</div>

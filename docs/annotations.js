@@ -183,3 +183,35 @@ export async function mountRecentNotes(after) {
     (notes) => { if (listEl.isConnected) render(notes); },
     () => { if (listEl.isConnected) listEl.innerHTML = `<p class="explain">Notes feed disconnected.</p>`; });
 }
+
+/* ---------- approved-count badges (vendor list) ---------- */
+
+const noteCounts = new Map();
+let countsStarted = false;
+let countsListener = null;
+
+/** Current approved-note count for a target, or 0. Synchronous — fed by the shared subscription. */
+export function noteCountFor(targetKey) {
+  return noteCounts.get(targetKey) || 0;
+}
+
+/**
+ * Start the shared approved-counts subscription once. `onUpdate` fires after
+ * every change so list views can repaint badges. No-op without Convex.
+ */
+export async function startNoteCounts(onUpdate) {
+  countsListener = onUpdate;
+  if (countsStarted) return;
+  countsStarted = true;
+  const client = await getClient();
+  if (!client) return;
+  client.onUpdate("annotations:approvedCounts", {},
+    (rows) => {
+      noteCounts.clear();
+      for (const r of rows) {
+        if (r.targetType === "vendor") noteCounts.set(r.targetKey, r.count);
+      }
+      if (countsListener) countsListener();
+    },
+    () => {});
+}
