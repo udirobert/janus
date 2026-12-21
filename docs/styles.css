@@ -168,3 +168,5 @@ footer { border-top: 1px solid var(--rule); padding: 20px 28px; font-size: 12.5p
 #watch-history summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
 #watch-history-list { margin: 8px 0 0 20px; font-size: 12.5px; color: var(--muted); }
 #watch-history-list li { padding: 2px 0; }
+
+#dv-payments td:nth-child(3) { white-space: nowrap; }

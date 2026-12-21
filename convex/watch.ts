@@ -1,0 +1,186 @@
+import { v } from "convex/values";
+import {
+  internalAction,
+  internalMutation,
+  mutation,
+  query,
+} from "./_generated/server";
+import { internal } from "./_generated/api";
+import { readPortal } from "../docs/portal.js";
+import { reportCheckFailure } from "./sentry.js";
+
+const COOLDOWN_MS = 5 * 60 * 1000;
+const HISTORY_LIMIT = 6;
+
+const sourceReading = v.object({ rows: v.number(), updatedAt: v.number() });
+const readingPair = v.object({ contracts: sourceReading, payments: sourceReading });
+
+type Reading = { rows: number; updatedAt: number };
+type Pair = { contracts: Reading; payments: Reading };
+
+function samePair(a: Pair | null | undefined, b: Pair): boolean {
+  if (!a) return false;
+  return (["contracts", "payments"] as const).every(
+    (k) => a[k].rows === b[k].rows && a[k].updatedAt === b[k].updatedAt,
+  );
+}
+
+async function latestObservation(ctx: { db: any }) {
+  const [row] = await ctx.db
+    .query("observations")
+    .withIndex("by_checkedAt", (q) => q)
+    .order("desc")
+    .take(1);
+  return row ?? null;
+}
+
+/**
+ * Shared starter for the public mutation and the cron tick. One check per
+ * 5 minutes globally, regardless of who asks: on cooldown returns false,
+ * otherwise upserts the singleton to 'checking' and schedules the poll.
+ * A mutation body is a transaction, so the throttle is atomic.
+ */
+async function startCheck(ctx: { db: any; scheduler: any }): Promise<boolean> {
+  const now = Date.now();
+  const existing = await ctx.db
+    .query("checks")
+    .withIndex("by_key", (q) => q.eq("key", "portal"))
+    .unique();
+  if (
+    existing &&
+    (existing.state === "checking" || now - existing.startedAt < COOLDOWN_MS)
+  ) {
+    return false;
+  }
+  const patch = {
+    key: "portal" as const,
+    startedAt: now,
+    state: "checking" as const,
+    finishedAt: null,
+  };
+  if (existing) await ctx.db.patch(existing._id, patch);
+  else await ctx.db.insert("checks", patch);
+  await ctx.scheduler.runAfter(0, internal.watch.poll, { startedAt: now });
+  return true;
+}
+
+/** Public read: current check state plus the latest 6 stored observations. */
+export const status = query({
+  args: {},
+  returns: v.object({
+    check: v.union(
+      v.null(),
+      v.object({
+        startedAt: v.number(),
+        state: v.union(v.literal("checking"), v.literal("ok"), v.literal("failed")),
+        finishedAt: v.union(v.null(), v.number()),
+      }),
+    ),
+    history: v.array(
+      v.object({
+        checkedAt: v.number(),
+        contracts: sourceReading,
+        payments: sourceReading,
+      }),
+    ),
+  }),
+  handler: async (ctx) => {
+    const check = await ctx.db
+      .query("checks")
+      .withIndex("by_key", (q) => q.eq("key", "portal"))
+      .unique();
+    const history = await ctx.db
+      .query("observations")
+      .withIndex("by_checkedAt", (q) => q)
+      .order("desc")
+      .take(HISTORY_LIMIT);
+    return {
+      check: check
+        ? { startedAt: check.startedAt, state: check.state, finishedAt: check.finishedAt }
+        : null,
+      history: history.map(({ checkedAt, contracts, payments }) => ({
+        checkedAt,
+        contracts,
+        payments,
+      })),
+    };
+  },
+});
+
+/** Public: a visitor pressed Check now. True if a check was scheduled. */
+export const requestCheck = mutation({
+  args: {},
+  returns: v.boolean(),
+  handler: (ctx) => startCheck(ctx),
+});
+
+/** Internal: cron entry point, same throttle as visitor requests. */
+export const tick = internalMutation({
+  args: {},
+  returns: v.boolean(),
+  handler: (ctx) => startCheck(ctx),
+});
+
+/**
+ * Internal: perform the actual portal read off the mutation transaction.
+ * Only readPortal's own errors become a failed check — a failure to deliver
+ * the optional Sentry event never affects the recorded status.
+ */
+export const poll = internalAction({
+  args: { startedAt: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { startedAt }) => {
+    let result: Pair | null = null;
+    try {
+      result = await readPortal();
+    } catch {
+      await reportCheckFailure(); // best-effort; isolated from status
+    }
+    await ctx.runMutation(internal.watch.finish, { startedAt, result });
+    return null;
+  },
+});
+
+/**
+ * Internal: record the outcome. Guards that this is still the active check
+ * (singleton 'checking' row with the same startedAt), stores the reading
+ * only when it differs from the previous stored observation, and keeps at
+ * most HISTORY_LIMIT observations.
+ */
+export const finish = internalMutation({
+  args: { startedAt: v.number(), result: v.union(readingPair, v.null()) },
+  returns: v.null(),
+  handler: async (ctx, { startedAt, result }) => {
+    const check = await ctx.db
+      .query("checks")
+      .withIndex("by_key", (q) => q.eq("key", "portal"))
+      .unique();
+    if (!check || check.state !== "checking" || check.startedAt !== startedAt) {
+      return null; // stale poll result — not the active check
+    }
+    const finishedAt = Date.now();
+    await ctx.db.patch(check._id, {
+      state: result ? "ok" : "failed",
+      finishedAt,
+    });
+    if (result) {
+      const latest = await latestObservation(ctx);
+      if (!samePair(latest, result)) {
+        await ctx.db.insert("observations", {
+          checkedAt: finishedAt,
+          contracts: result.contracts,
+          payments: result.payments,
+        });
+        const extra = await ctx.db
+          .query("observations")
+          .withIndex("by_checkedAt", (q) => q)
+          .order("desc")
+          .take(HISTORY_LIMIT + 1);
+        for (const row of extra.slice(HISTORY_LIMIT)) {
+          await ctx.db.delete(row._id);
+        }
+      }
+    }
+    return null;
+  },
+});

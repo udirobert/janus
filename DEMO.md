@@ -11,9 +11,11 @@ Required line is in section 4 verbatim.
 >
 > When you do join them, two things fall out. First: **since 2022, more than forty cents
 > of every payment dollar — $21.8 billion — carries no contract number at all.** They're
-> marked DV, direct voucher. Second — and nobody expected this — the DV marker barely
-> exists in the record before 2022. Either the city's payment practice changed, or its
-> bookkeeping did. The data can't say which, and Janus says so on the page.
+> marked DV, direct voucher. Second: the dataset itself shapes what you can see — Chicago
+> summarizes rows older than two years into vendor-contract-year rollups, so row counts
+> don't compare across eras, only dollars. And in dollars, the DV marker barely exists
+> before 2022. Whether practice or recordkeeping changed, the documentation doesn't say —
+> and Janus says exactly that on the page.
 >
 > Important: DV doesn't mean corruption. It's often legitimate — pension contributions,
 > insurance, small one-off purchases. But you can't even *ask* the question until someone

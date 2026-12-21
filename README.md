@@ -1,17 +1,17 @@
 # Janus
 
-**Every dollar Chicago pays out, tied to the contract behind it — and the half of payment transactions that carry no contract at all.**
+**Every dollar Chicago pays out, tied to the contract behind it — and the 42–46% of payment dollars since 2022 that carry no contract at all.**
 
 Janus joins two datasets the City of Chicago publishes separately — its **contract register** (189,643 rows) and its **payment record** (498,131 rows) — into one public evidence ledger. Contracts look forward; payments look back. Janus faces both ways at once.
 
 The headline findings, computed mechanically from the city's own fields:
 
 - **in the dense era (2022–2026), 41.4–46.3% of payment *dollars* every year are direct voucher** — no contract number at all. That is **$21.8 billion since 2022**
-- across the whole record, 48.4% of payment transactions are marked `DV`; 17.8% of all dollars traced
+- across the whole record, 48.4% of payment rows are marked `DV` — though row counts mix summarized and individual rows, so only dollar shares compare cleanly across eras; 17.8% of all dollars ever traced are DV
 - $100.5 billion *is* tied to a contract number found in the register
 - only 457 payments cite a contract number missing from the register
 
-**The era break is itself a finding.** Before 2022 the payment extract is sparse — a few thousand rows a year, implausibly low for a city this size — and the DV marker barely appears. Either Chicago's payment practice or its recordkeeping changed around 2022 (most plausibly a financial-system migration); the dataset cannot say which, and Janus does not pretend otherwise. The recent full-coverage years are the honest read.
+**The era break is itself a finding — read it carefully.** The city documents that payment rows older than about two years are summarized into one row per vendor-contract-year, and all of 1996–2002 is rolled into "2002". Row counts are therefore not comparable across eras; dollars are. In dollars, direct vouchers are nearly absent before 2022 and 42–46% of every year since. Whether that reflects payment practice, recording practice, or how summarization treats uncontracted payments, the city's documentation does not say — and neither does Janus. The recent full-coverage years are the honest read.
 
 > **Read this before anything else:** a direct voucher is *not* evidence of impropriety. Small one-off purchases, emergency payments, refunds and delegate-agency pass-throughs are legitimately paid without contracts. Janus shows the shape of the public record. It does not accuse anyone of anything.
 
