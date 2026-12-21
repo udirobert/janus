@@ -31,7 +31,9 @@ fetch("data/advisory.json").then(r => r.ok ? r.json() : {}).then(j => { ADVISORY
 const views = ["overview", "uncontracted", "vendors", "departments", "awards", "method"];
 let loaded = {};
 function route() {
-  const h = (location.hash || "#overview").slice(1).split("/")[0] || "overview";
+  const parts = (location.hash || "#overview").slice(1).split("/");
+  const h = parts[0] || "overview";
+  const deepKey = parts.length > 1 ? decodeURIComponent(parts.slice(1).join("/")) : null;
   const v = views.includes(h) ? h : "overview";
   views.forEach(name => {
     document.getElementById("view-" + name).classList.toggle("hidden", name !== v);
@@ -41,6 +43,9 @@ function route() {
     loaded[v] = true;
     ({ overview: renderOverview, uncontracted: renderUncontracted, vendors: renderVendors,
        departments: renderDepartments, awards: renderAwards, method: renderMethod })[v]();
+  }
+  if (v === "vendors" && deepKey) {
+    renderVendors().then(() => openVendor(deepKey));
   }
   window.scrollTo(0, 0);
 }
@@ -107,7 +112,7 @@ async function renderOverview() {
 async function renderUncontracted() {
   const u = await load("uncontracted.json");
   document.querySelector("#dv-vendors tbody").innerHTML = u.top_vendors.slice(0, 40).map(v =>
-    `<tr class="clickable" onclick="openVendor(decodeURIComponent('${encodeURIComponent(v.key)}'))"><td>${esc(cap(v.display))}</td>
+    `<tr class="clickable" onclick="goVendor('${encodeURIComponent(v.key)}')"><td>${esc(cap(v.display))}</td>
      <td class="num">${fmtMoneyFull(v.dv)}</td>
      <td class="num">${v.total > 0 ? pct(v.dv / v.total) : "—"}</td></tr>`).join("");
   document.querySelector("#dv-payments tbody").innerHTML = u.large_payments.slice(0, 40).map(p =>
@@ -132,7 +137,7 @@ async function renderVendors() {
     rows = vindex.filter(r => r[0].includes(q) || String(r[1]).toUpperCase().includes(q)).slice(0, 40);
   }
   box.innerHTML = rows.map(r =>
-    `<div class="vrow" onclick="openVendor(decodeURIComponent('${encodeURIComponent(r[0])}'))">
+    `<div class="vrow" onclick="goVendor('${encodeURIComponent(r[0])}')">
        <div>${esc(cap(r[1]))}</div>
        <div class="amt">${fmtMoney(r[2])}</div>
        <div class="dv">DV ${r[2] > 0 ? pct(r[3] / r[2]) : "—"}</div>
@@ -141,14 +146,20 @@ async function renderVendors() {
 }
 document.addEventListener("input", (e) => { if (e.target.id === "vsearch") renderVendors(); });
 
+window.goVendor = function (encKey) {
+  location.hash = "vendors/" + encKey;
+};
+
 window.openVendor = async function (key) {
   if (!vdetails) await renderVendors();
-  location.hash = "vendors";
   const box = document.getElementById("vdetail");
   const v = vdetails[key];
   if (!v) {
+    const idx = (vindex || []).find(r => r[0] === key);
     box.classList.remove("hidden");
-    box.innerHTML = `<h3>${esc(cap(key))}</h3><p class="sub">Below the detail threshold — this vendor is in the search index, but full contract/payment detail is precomputed for the largest vendors only. Its totals still count in every aggregate.</p>`;
+    box.innerHTML = `<h3>${esc(cap(idx ? idx[1] : key))}</h3>
+      <p class="sub">${idx ? `${idx[4].toLocaleString()} payments · ${fmtMoneyFull(idx[2])} total · ${fmtMoneyFull(idx[3])} direct voucher` : ""}</p>
+      <p class="explain">Full contract-by-contract detail is precomputed for the largest vendors; this vendor's payments are smaller in aggregate. The totals above are exact — they come from the same pipeline — and they are included in every aggregate on this site.</p>`;
     return;
   }
   const years = Object.entries(v.years).sort();
