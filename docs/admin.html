@@ -13,6 +13,8 @@
   .mod-meta { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; font-size: .85rem; color: #77706a; }
   .mod-target a { color: #2c4a6b; }
   .mod-body { margin: 8px 0 12px; line-height: 1.5; white-space: pre-wrap; }
+  .mod-evidence { margin: -4px 0 12px; font-size: .86rem; color: #66615a; overflow-wrap: anywhere; }
+  .mod-evidence a { color: #2c4a6b; }
   .mod-actions { display: flex; gap: 8px; }
   .mod-actions button { font: inherit; padding: 6px 14px; border-radius: 4px; cursor: pointer; border: 1px solid #cfc8b8; }
   .mod-approve { background: #2c4a2e; color: #f5f1e8; border-color: #2c4a2e !important; }
@@ -72,6 +74,18 @@ function targetLink(item) {
   return esc(item.targetLabel);
 }
 
+function evidenceHtml(evidence) {
+  if (!evidence) return "";
+  let linked = null;
+  try {
+    const url = new URL(evidence);
+    if (url.protocol === "https:" || url.protocol === "http:") linked = url.href;
+  } catch { /* source references do not have to be URLs */ }
+  return `<div class="mod-evidence">Evidence/source: ${linked
+    ? `<a href="${esc(linked)}" target="_blank" rel="noopener nofollow">${esc(evidence)}</a>`
+    : esc(evidence)}</div>`;
+}
+
 function render(items) {
   if (!items.length) {
     queueEl.innerHTML = `<p class="mod-empty">The queue is empty.</p>`;
@@ -85,6 +99,7 @@ function render(items) {
         <span>${esc(it.name)} · ${esc(fmtTime(it.submittedAt))}</span>
       </div>
       <div class="mod-body">${esc(it.body)}</div>
+      ${evidenceHtml(it.evidence)}
       <div class="mod-actions">
         <button class="mod-approve" data-decision="approved">Approve</button>
         <button class="mod-reject" data-decision="rejected">Reject</button>
