@@ -6,6 +6,16 @@
 > 2026-12-21), and the official Build Break skill's partner reference.
 > Event runs 2026-12-14 → 2027-01-15. Week 2 opens Mon Dec 21, 9:00 AM PT.
 
+## Week 2 update — conversion completed, resubmission recommended
+
+The conversion risk described below has been retired. Janus is no longer a static analysis with a decorative backend: production Convex now carries the six-hour source monitor, compact append-only publication batches, reactive moderated reader notes, note provenance, and a public moderation ledger, with Sentry wired for failure and recovery. The first production publication batch is already visible: Chicago's post-snapshot republication shows **238 gross payment rows / $42,995,399.69 created or revised**, of which **237 rows / $42,964,352.09 are direct voucher**, while net portal movement is **+237 rows / +$42,964,352.09**. The one-row / $31,047.60 gross-net gap is preserved as replacement-or-removal evidence rather than hidden.
+
+As of the Week 2 check on 2026-12-21, the approved Week 2 gallery had only two entries: a realtime QA checklist board and a multiplayer detective game. The field will fill before Sunday, but the civic/public-interest lane remains effectively open. Janus now has the three properties the Week 1 strong-entry pattern rewarded: quantified evidence at unusual scale, a live moment a judge can inspect immediately, and a public-interest human layer. Because Week 1 winners are not announced until January 22, re-entering is a hedge: if Janus already won Week 1 it cannot win another weekly prize with the same app, but that cost is irrelevant unless another eligible app is ready this week. No such app is.
+
+**Assessment: re-enter Janus for Week 2.** Do not add partner padding. The honest stack remains Convex + Sentry; the Week 2 delta is substantial enough to justify the new entry.
+
+The remainder of this note is preserved as the original Week 1 conversion analysis. Where it describes the Convex integration as a gap or the decision as open, the update above supersedes it.
+
 ## Why janus is the candidate
 
 **janus is the only project in the workshop that is both age-eligible and
