@@ -43,7 +43,7 @@ The overview has a **Source watch** panel: it compares the two live Chicago data
 
 - **Static (default):** press *Check now* and the page reads the city's public Socrata API once, directly from your browser. Nothing leaves the page until you press it; no account, no tracking.
 - **Shared feed (optional):** the repo includes a small Convex backend (`convex/`) that runs the same read on a 6-hour cron and a globally throttled *Check now* (one request per 5 minutes across all visitors). To enable it, deploy `convex/` to your own Convex deployment and set `<meta name="janus-convex-url" content="https://YOUR-DEPLOYMENT.convex.cloud">` in `docs/index.html`. When unset, no Convex code or SDK loads.
-- **Optional error reporting:** if `SENTRY_DSN` is set as an environment variable on the Convex deployment, a failed scheduled check posts one sanitized error event ("Chicago source check failed") to Sentry — no request data, no DSN in the client, no user data. Unset = disabled.
+- **Error reporting (optional):** if `SENTRY_DSN` is set as an environment variable on the Convex deployment, a failed scheduled check posts one sanitized error event ("Chicago source check failed") to Sentry and the first success after it posts one info event ("Chicago source check recovered") — no request data, no DSN in the client, no user data. Quiet checks send nothing. Unset = disabled.
 - **Local run / checks:** `npm install && npm test` (vitest + convex-test, fully in-memory), `npm run typecheck`, `python3 pipeline/check.py`. Serve the site with `python3 -m http.server -d docs 8080`. No deployment is required for any of this.
 
 ## How Fireworks Nexus was used
