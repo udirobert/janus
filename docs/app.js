@@ -88,7 +88,7 @@ async function renderOverview() {
 async function renderUncontracted() {
   const u = await load("uncontracted.json");
   document.querySelector("#dv-vendors tbody").innerHTML = u.top_vendors.slice(0, 40).map(v =>
-    `<tr class="clickable" onclick="openVendor('${esc(v.key)}')"><td>${esc(cap(v.display))}</td>
+    `<tr class="clickable" onclick="openVendor(decodeURIComponent('${encodeURIComponent(v.key)}'))"><td>${esc(cap(v.display))}</td>
      <td class="num">${fmtMoneyFull(v.dv)}</td>
      <td class="num">${v.total > 0 ? pct(v.dv / v.total) : "—"}</td></tr>`).join("");
   document.querySelector("#dv-payments tbody").innerHTML = u.large_payments.slice(0, 40).map(p =>
@@ -113,7 +113,7 @@ async function renderVendors() {
     rows = vindex.filter(r => r[0].includes(q) || String(r[1]).toUpperCase().includes(q)).slice(0, 40);
   }
   box.innerHTML = rows.map(r =>
-    `<div class="vrow" onclick="openVendor('${esc(r[0])}')">
+    `<div class="vrow" onclick="openVendor(decodeURIComponent('${encodeURIComponent(r[0])}'))">
        <div>${esc(cap(r[1]))}</div>
        <div class="amt">${fmtMoney(r[2])}</div>
        <div class="dv">DV ${r[2] > 0 ? pct(r[3] / r[2]) : "—"}</div>

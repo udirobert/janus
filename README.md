@@ -15,7 +15,7 @@ The headline finding, computed mechanically from the city's own fields:
 
 ## Live explorer
 
-**https://sneldao.github.io/janus/** — static site, no backend, no tracking. Everything you see is precomputed from the raw public data by the pipeline in this repo.
+**https://udirobert.github.io/janus/** — static site, no backend, no tracking. Everything you see is precomputed from the raw public data by the pipeline in this repo.
 
 Views: overview with year-by-year contracted/uncontracted shape · uncontracted-spend leaderboards · vendor explorer showing each vendor's two faces (contracts awarded vs. payments received) · department breakdown · recent awards feed · full method page.
 
