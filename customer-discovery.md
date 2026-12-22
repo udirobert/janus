@@ -139,6 +139,156 @@ Close with concrete product-learning questions:
 - Do not expose private contact details; use public professional channels or introductions.
 - Respect newsroom independence and embargoes; Janus can provide evidence context, not editorial conclusions.
 
+## First three targets selected
+
+The first wave deliberately mixes three kinds of signal:
+
+1. **Robert Herguth, Chicago Sun-Times Watchdogs** — direct investigative workflow fit;
+2. **Alex Nitkin, Illinois Answers Project** — government-finance/accountability editorial fit and potential anchor-pilot candidate;
+3. **Danny Vesecky / Annie McGowan, Civic Federation** — methodological validation outside journalism.
+
+No outreach has been sent. These drafts are for review only.
+
+### Target 1 — Robert Herguth
+
+Relevant work inspected:
+
+- [Clout-heavy suburban construction company sees Chicago airport contracts balloon without bids](https://chicago.suntimes.com/the-watchdogs/2026/12/04/ohare-airport-midway-rossi-contractors-concrete-work-no-bid-ballooning-costs) — Rossi airport contracts, cost growth, no-bid modifications.
+- [Contracting firm shares in $1 billion no-bid O'Hare deal, then its executives donate to Johnson's campaign](https://chicago.suntimes.com/the-watchdogs/2026/11/17/patrick-harbour-ohare-airport-contracts-no-bid-mayor-brandon-johnson-campaign-donations) — procurement, campaign-money and ethics-rule intersection.
+
+Public professional contact route found: `rherguth@suntimes.com`, published in Sun-Times author/contact material. Use the newsroom route instead if there is any doubt.
+
+Evidence check performed against Chicago's live Socrata API on 2026-12-22:
+
+- contract `102390`: visible register rows begin with the 2019-06-10 award of **$27,096,566**; visible signed modification rows bring the combined visible award/modification total to **$69,085,867.10**. Payments referencing that contract total **$56,785,614.46** across 61 payment rows/rollups.
+- contract `102520`: visible register rows begin at **$69,600,000**; visible signed modification rows bring the combined visible award/modification total to **$96,505,650.60**. Payments referencing that contract total **$87,494,696.81** across 62 payment rows/rollups.
+
+These are replication checks, not new findings and not accusations. The payment rows can be year-level rollups in older eras; dollar totals are the meaningful evidence here. Source queries verified live:
+
+- [contract register rows for 102390/102520](https://data.cityofchicago.org/resource/rsxa-ify5.json?%24select=purchase_order_contract_number,revision_number,approval_date,award_amount,start_date,end_date,procurement_type,vendor_name&%24where=purchase_order_contract_number+in('102390','102520')+AND+vendor_name%3D'ROSSI+CONTRACTORS,+INC.'&%24order=purchase_order_contract_number,revision_number&%24limit=100)
+- [payment totals for 102390/102520](https://data.cityofchicago.org/resource/s4vu-giwb.json?%24select=contract_number,vendor_name,count(%2A)+as+rows,sum(amount)+as+total&%24where=contract_number+in('102390','102520')+AND+vendor_name%3D'ROSSI+CONTRACTORS,+INC.'&%24group=contract_number,vendor_name&%24limit=100)
+
+Draft for review:
+
+> Subject: Contract/payment reconciliation for airport watchdog work
+>
+> Hi Robert,
+>
+> I read your Dec. 4 piece on Rossi Contractors' airport work. I’m not writing with a tip or a conclusion about Rossi; your reporting is almost exactly the workflow I’m trying to understand.
+>
+> I built Janus, a public evidence ledger that joins Chicago’s contracts register to its vendor-payment record and preserves source provenance. As a validation check against the city’s own rows, the two central contracts in your piece reproduce mechanically:
+>
+> - `102390` — visible register rows begin with the June 10, 2019 award of $27,096,566; visible signed modification rows bring the combined visible award/modification total to $69,085,867.10. Payments referencing that contract total $56,785,614.46.
+> - `102520` — visible register rows begin at $69,600,000; visible signed modification rows bring the combined visible award/modification total to $96,505,650.60. Payments referencing that contract total $87,494,696.81.
+>
+> Those numbers do not add interpretation to your findings. They simply show that the award/modification/payment chain can be checked mechanically from the city’s own datasets. I can share the exact source queries if useful.
+>
+> The question I’m trying to answer is whether making this reconciliation searchable and monitorable would save time in real watchdog work, or whether you already have a better workflow. Would you be willing to give me 15 minutes of feedback? I’m not asking for coverage. I’d like to know what is useful, what is missing, and what would make you distrust a derived artifact like this. A short written reaction is also useful if a call is not practical.
+>
+> Public prototype: https://udirobert.github.io/janus/
+> Method and caveats: https://udirobert.github.io/janus/#method
+>
+> Thanks,
+> [name]
+
+### Target 2 — Alex Nitkin
+
+Relevant work inspected:
+
+- [Why Doesn't Chicago Raise Garbage Fees to Balance Its Budget? User Data Offers a Clue](https://illinoisanswers.org/2026/12/14/why-doesnt-chicago-raise-garbage-fees-to-balance-its-budget/) — recent data-informed government-finance reporting.
+- [Data Centers and Tax Breaks: How We Reported the Story](https://illinoisanswers.org/2026/08/23/data-centers-and-tax-breaks-how-we-reported-the-story/) — explicit methodology transparency.
+- [Government Finance & Accountability beat](https://illinoisanswers.org/category/investigations/government-finance-accountability/) — direct topical fit.
+- Alex's public author page lists `anitkin@illinoisanswers.org`.
+
+The joint Civic Federation/BGA FY2027 budget memo, published 2026-12-17, is especially relevant because it calls for budget-process transparency, accountability, and full access to financial information. Janus does not solve budget-process access; it addresses the downstream execution question of whether actual payments can be reconciled to contract authority and whether the payment record changes after publication.
+
+Draft for review:
+
+> Subject: Payment-contract evidence after budget approval
+>
+> Hi Alex,
+>
+> I read your recent garbage-fee analysis and your data-centers methodology note. I also saw the joint Civic Federation/BGA memo calling for stronger budget-process transparency and access to financial information.
+>
+> That memo made me wonder about the next downstream problem: after appropriations and contract authority are established, can journalists reconcile actual payments back to contracts — and tell when the payment record itself changes?
+>
+> I built Janus, a public evidence ledger for public payments. Chicago is the first live ledger. It mechanically joins the city’s payment and contract datasets, preserves source provenance, and watches for republication. It currently shows 498,131 payment rows/rollups totaling $122.4B; since 2022, 41–46% of yearly payment dollars lack contract numbers. Direct vouchers are legitimate payment instruments, so that is a record-shape finding rather than an accusation.
+>
+> I’m not asking for coverage. Could I ask for 20 minutes of workflow feedback — and, if it seems useful, define one small question Janus should answer as a pilot for government-finance/accountability reporting? If it would not help, I’d still value a short note on where it would fail in your workflow.
+>
+> Public prototype: https://udirobert.github.io/janus/
+> Method and caveats: https://udirobert.github.io/janus/#method
+>
+> Thanks,
+> [name]
+
+### Target 3 — Danny Vesecky / Annie McGowan, Civic Federation
+
+Relevant work inspected:
+
+- [Chicago's FY2026 Adopted Budget: Still Short of the Mark](https://civicfed.org/chicagos-fy2026-adopted-budget) — Danny Vesecky coauthored the analysis.
+- [Chicago's Budget Process Needs a Transformation](https://civicfed.org/chicagos-budget-process-needs-transformation) — Danny's process/transformation analysis.
+- [Joint Civic Federation/BGA FY2027 budget-priorities memo](https://www.civicfed.org/joint-memo-Civic-Federation-BGA-FY2027-budget-priorities) — transparency, accountability, and full financial-information access.
+- Civic Federation staff page lists Danny as Senior Policy & Research Associate and Annie McGowan as Policy & Research Director. No direct Danny email was verified in the quick pass; use the public general route `civicfed@civicfed.org` or contact form, addressed to Danny/Annie, unless a better professional route is known.
+
+Draft for review:
+
+> Subject: Methodological critique of payment-contract reconciliation evidence
+>
+> Dear Danny and Annie,
+>
+> I read *Chicago's Budget Process Needs a Transformation* and the joint Civic Federation/BGA FY2027 budget-priorities memo. Your emphasis on financial-information access and accountability prompted a narrower question I’m trying to validate: once money is actually moving, can the public reconcile payment records back to contract authority and detect changes in the payment record itself?
+>
+> I built Janus, a public evidence ledger for public payments. Chicago is the first live ledger. It joins the city’s payment and contract datasets using mechanical, reproducible rules; labels derivation methods; preserves provenance; and watches for republication. One current finding is that 41–46% of yearly payment dollars since 2022 lack contract numbers. Direct vouchers are legitimate payment instruments, so Janus treats that as the shape of the public record, not evidence of wrongdoing.
+>
+> I’m not asking Civic Federation to endorse the project. I’m looking for methodological critique: is the payment-path distinction analytically meaningful, where does the evidence model overclaim, and what additional artifacts would a serious fiscal analyst need before trusting it?
+>
+> Would one of you be open to 20 minutes of feedback? If the answer is that this is not useful to your work, that is also a valuable result.
+>
+> Public prototype: https://udirobert.github.io/janus/
+> Method and caveats: https://udirobert.github.io/janus/#method
+>
+> Thanks,
+> [name]
+
+## Chi Hack Night draft pitch
+
+Working title: **Janus: watching what public payment records actually say**
+
+Draft pitch for `booking@chihacknight.org`, not yet sent:
+
+> Janus is an evidence ledger for public payments, with Chicago as its first live market. It joins the city’s payment and contract datasets, separates contract-backed payments from direct vouchers and unmatched contract references, preserves source provenance, and watches the public payment record for republication. The current Chicago artifact covers 498,131 payment rows/rollups totaling $122.4B; since 2022, 41–46% of yearly payment dollars lack contract numbers. Direct vouchers are legitimate payment instruments, so the presentation would focus on what the record shape means operationally rather than treating it as wrongdoing.
+>
+> The talk would show, rather than pitch: how the frozen snapshot and mechanical join work; how the live Convex/Sentry-backed watcher caught two Chicago republication batches; what gross publication activity versus net movement means; why Socrata’s missing deletion log limits what can be proven; and how San Francisco became a validated second-market adapter without being falsely presented as live coverage. I would also be explicit about weaknesses: older payment rows are summarized, vendor normalization is approximate, direct-voucher semantics need domain review, and the current vendor-detail contract display needs better modification handling.
+>
+> The intended audience takeaway is practical: how to build civic data tools that distinguish source facts, derived evidence, and model-generated interpretation; how to monitor data publications without mirroring entire datasets; and where journalists, researchers, and civic practitioners still need better public-payment evidence. I would welcome critical Q&A, especially from people who have worked with Chicago procurement, budget, or Socrata data.
+
+This pitch fits the community guidance because it is methodological, honest about failure modes, and not a product sale. It should not be sent until the contract-modification display issue below is either fixed or explicitly included as a limitation.
+
+## Anchor-pilot ask
+
+The preferred first anchor-pilot candidate is **Alex Nitkin / Illinois Answers Project**, because the organization combines government-finance reporting, methodological transparency, and the active BGA/Civic Federation budget-transparency agenda. The ask is already embedded in the Alex draft:
+
+> Could we spend 20 minutes understanding whether payment-contract reconciliation would help your work, and if so, define one small question Janus should answer as a pilot?
+
+A pilot question should be narrow enough to verify manually. Examples:
+
+- reconcile one vendor's awards, modifications, and payments;
+- examine one department's direct-voucher payment path;
+- inspect one recent republication batch and decide whether the evidence bridge is meaningful;
+- identify what metadata would make a payment-contract artifact usable in an editorial or research citation.
+
+## Pre-send accuracy note
+
+Preparation surfaced a real product issue that should be treated as a blocker before relying on vendor-detail links in outreach: the contract register represents modifications as distinct rows, but the current precomputed vendor-detail artifact uses the latest visible revision row's `award_amount` rather than a signed sum across visible revisions. For Rossi contract `102520`, the latest visible register row is a **$0** modification even though the visible signed award/modification total is **$96,505,650.60**. The current vendor page can therefore misrepresent long-lived modified contracts even though the raw pipeline data is correct.
+
+The Robert draft intentionally links the general prototype/method rather than the Rossi vendor deep link. Before sending evidence-first outreach that invites inspection of a vendor page, either:
+
+1. correct the contract rollup semantics in `pipeline/build.py` and rebuild the static artifacts; or
+2. omit vendor-detail links and keep the outreach framed as workflow discovery rather than a product demonstration.
+
+This is exactly the kind of friction customer discovery is meant to surface, but it is also a correctness issue independent of outreach.
+
 ## Initial execution state
 
-No outreach has been sent yet. The immediate next step is to select the first three targets, inspect their most recent relevant work, and write individual drafts for review before anything is sent.
+First three targets selected and drafts prepared for review. No outreach has been sent. The immediate next decision is whether to correct the contract-modification rollup before any demonstration-oriented message is sent.
