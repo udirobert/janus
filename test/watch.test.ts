@@ -4,7 +4,7 @@ import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { readPortal, datasets, activeMarket } from "../docs/portal.js";
 import { compareSource, compareReading } from "../docs/watch.js";
-import { parseDsn } from "../convex/sentry";
+import { parseCronSlug, parseDsn } from "../convex/sentry";
 
 // convex-test requires the glob to include the _generated directory.
 const modules = (import.meta as any).glob("../convex/**/*.ts");
@@ -37,6 +37,7 @@ function mockPortal(opts: {
   sentryFail?: boolean;
 }) {
   const calls: { url: string; body?: string }[] = [];
+  const cronCalls: { url: string; body?: string; method?: string }[] = [];
   const publicationCalls: string[] = [];
   const fn = vi.fn(async (input: any, init?: any) => {
     const url = String(input);
@@ -124,6 +125,11 @@ function mockPortal(opts: {
       }
       return ok([{ rows: dollars("portalRows", "498368"), dollars: dollars("portalDollars", "122459220873.69") }]);
     }
+    if (url.includes("/cron/")) {
+      cronCalls.push({ url, body: init?.body, method: init?.method ?? "GET" });
+      if (opts.sentryFail) throw new Error("sentry unreachable");
+      return ok({}, 202);
+    }
     if (url.includes("/envelope/")) {
       calls.push({ url, body: init?.body });
       if (opts.sentryFail) throw new Error("sentry unreachable");
@@ -132,7 +138,7 @@ function mockPortal(opts: {
     throw new Error("unexpected fetch: " + url);
   });
   vi.stubGlobal("fetch", fn);
-  return { fn, sentryCalls: calls, publicationCalls };
+  return { fn, sentryCalls: calls, cronCalls, publicationCalls };
 }
 
 const base = {
@@ -223,11 +229,26 @@ describe("sentry envelope", () => {
     expect(parseDsn(`https://${k}@${h}/987#frag`)).toBeNull();
     expect(parseDsn(`https://${k}@${h}/987/`)).not.toBeNull(); // trailing slash ok
   });
+
+  it("accepts only lowercase hyphenated cron monitor slugs", () => {
+    expect(parseCronSlug("janus-chicago-portal-watch")).toBe("janus-chicago-portal-watch");
+    expect(parseCronSlug("a")).toBe("a");
+    expect(parseCronSlug("Janus-Watch")).toBeNull();
+    expect(parseCronSlug("janus watch")).toBeNull();
+    expect(parseCronSlug("janus_watch")).toBeNull();
+    expect(parseCronSlug("-janus")).toBeNull();
+    expect(parseCronSlug("janus-")).toBeNull();
+    expect(parseCronSlug("a".repeat(50))).toBe("a".repeat(50));
+    expect(parseCronSlug("a".repeat(51))).toBeNull(); // Sentry truncates slugs at 50 chars
+    expect(parseCronSlug(undefined)).toBeNull();
+  });
 });
 
 describe("convex watcher", () => {
   beforeEach(() => {
     delete process.env.SENTRY_DSN;
+    delete process.env.SENTRY_CRON_SLUG;
+    delete process.env.SENTRY_ENVIRONMENT;
     // Fake timers must be active before anything is scheduled.
     vi.useFakeTimers();
   });
@@ -669,6 +690,126 @@ describe("convex watcher", () => {
     await t.mutation(internal.watch.tick);
     await runOnce(t);
     expect(stillQuiet.sentryCalls).toHaveLength(0);
+  });
+
+  it("reports a cron execution to Sentry Crons with declarative monitor config", async () => {
+    process.env.SENTRY_DSN = VALID_DSN;
+    process.env.SENTRY_CRON_SLUG = "janus-chicago-portal-watch";
+    process.env.SENTRY_ENVIRONMENT = "dev";
+    const t = convexTest(schema, modules);
+    const portal = mockPortal(base);
+
+    expect(await t.mutation(internal.watch.tick)).toBe(true);
+    await runOnce(t);
+
+    expect((await t.query(api.watch.status)).check?.state).toBe("ok");
+    expect(portal.sentryCalls).toHaveLength(0); // ordinary success stays event-quiet
+    expect(portal.cronCalls).toHaveLength(2);
+    expect(portal.cronCalls.every((call) => call.method === "POST")).toBe(true);
+    expect(portal.cronCalls[0].url).toContain(
+      "o42.ingest.us.sentry.io/api/987/cron/janus-chicago-portal-watch/0123456789abcdef0123456789abcdef/",
+    );
+    const [start, finish] = portal.cronCalls.map((call) => JSON.parse(call.body ?? "{}"));
+    expect(start).toMatchObject({
+      status: "in_progress",
+      environment: "dev",
+      monitor_config: {
+        schedule: { type: "interval", value: 6, unit: "hour" },
+        checkin_margin: 30,
+        max_runtime: 10,
+        failure_issue_threshold: 1,
+        recovery_threshold: 1,
+      },
+    });
+    expect(finish).toMatchObject({ status: "ok", environment: "dev" });
+    // Terminal check-ins carry the same upsert config: if they are processed
+    // before the initial in-progress upsert becomes visible, they can still
+    // create/configure the monitor rather than leaving the execution open.
+    expect(finish.monitor_config).toEqual(start.monitor_config);
+    expect(start.check_in_id).toMatch(/^[0-9a-f]{32}$/);
+    expect(finish.check_in_id).toBe(start.check_in_id);
+    expect(typeof finish.duration).toBe("number");
+  });
+
+  it("closes the cron monitor as an error when the portal read fails", async () => {
+    process.env.SENTRY_DSN = VALID_DSN;
+    process.env.SENTRY_CRON_SLUG = "janus-chicago-portal-watch";
+    const t = convexTest(schema, modules);
+    const portal = mockPortal({ contracts: { fail: true }, payments: { fail: true } });
+
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+
+    expect((await t.query(api.watch.status)).check?.state).toBe("failed");
+    const statuses = portal.cronCalls.map((call) => JSON.parse(call.body ?? "{}").status);
+    expect(statuses).toEqual(["in_progress", "error"]);
+    expect(portal.sentryCalls).toHaveLength(1);
+    expect(portal.sentryCalls[0].body).toContain("metadata-read");
+  });
+
+  it("does not count visitor-requested checks as cron executions", async () => {
+    process.env.SENTRY_DSN = VALID_DSN;
+    process.env.SENTRY_CRON_SLUG = "janus-chicago-portal-watch";
+    const t = convexTest(schema, modules);
+    const portal = mockPortal(base);
+
+    expect(await t.mutation(api.watch.requestCheck)).toBe(true);
+    await runOnce(t);
+
+    expect((await t.query(api.watch.status)).check?.state).toBe("ok");
+    expect(portal.cronCalls).toHaveLength(0);
+  });
+
+  it("closes a throttled cron invocation as a short successful execution", async () => {
+    process.env.SENTRY_DSN = VALID_DSN;
+    process.env.SENTRY_CRON_SLUG = "janus-chicago-portal-watch";
+    const t = convexTest(schema, modules);
+    const portal = mockPortal(base);
+
+    expect(await t.mutation(internal.watch.tick)).toBe(true);
+    await runOnce(t);
+    expect(portal.cronCalls).toHaveLength(2);
+
+    // Still inside the five-minute shared cooldown: the cron fired, but did not
+    // need to re-read the portal. It still reports that the scheduler is alive.
+    expect(await t.mutation(internal.watch.tick)).toBe(false);
+    await runOnce(t);
+
+    expect(portal.cronCalls).toHaveLength(4);
+    const bodies = portal.cronCalls.map((call) => JSON.parse(call.body ?? "{}"));
+    expect(bodies.map((body) => body.status)).toEqual([
+      "in_progress",
+      "ok",
+      "in_progress",
+      "ok",
+    ]);
+    expect(bodies[1].check_in_id).toBe(bodies[0].check_in_id);
+    expect(bodies[3].check_in_id).toBe(bodies[2].check_in_id);
+    expect(bodies[2].check_in_id).not.toBe(bodies[0].check_in_id);
+    expect(bodies[3].duration).toBe(0);
+  });
+
+  it("sends no cron check-ins when the monitor slug is unset or malformed", async () => {
+    process.env.SENTRY_DSN = VALID_DSN;
+    const t = convexTest(schema, modules);
+    const unset = mockPortal(base);
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+    expect(unset.cronCalls).toHaveLength(0);
+
+    process.env.SENTRY_CRON_SLUG = "Bad Slug";
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      pastCooldown();
+      const malformed = mockPortal(base);
+      expect(await t.mutation(internal.watch.tick)).toBe(true);
+      await runOnce(t);
+      expect(malformed.cronCalls).toHaveLength(0);
+      expect((await t.query(api.watch.status)).check?.state).toBe("ok");
+      expect(spy.mock.calls.some(([message]) => String(message).includes("SENTRY_CRON_SLUG"))).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("logs instead of silently disabling reporting when the DSN is set but unrecognized", async () => {

@@ -31,7 +31,9 @@ type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly JANUS_MODERATION_KEY: string | undefined;
+  readonly SENTRY_CRON_SLUG: string | undefined;
   readonly SENTRY_DSN: string | undefined;
+  readonly SENTRY_ENVIRONMENT: string | undefined;
 };
 
 /**

@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import {
+  env,
   internalAction,
   internalMutation,
   internalQuery,
@@ -14,7 +15,7 @@ import {
   readPaymentPublication,
   readPortal,
 } from "../docs/portal.js";
-import { reportEvent } from "./sentry.js";
+import { reportCronCheckIn, reportEvent } from "./sentry.js";
 
 const COOLDOWN_MS = 5 * 60 * 1000;
 const HISTORY_LIMIT = 6;
@@ -178,6 +179,14 @@ export const publicationCursor = internalQuery({
   },
 });
 
+function newCheckInId(): string {
+  let id = "";
+  for (let i = 0; i < 32; i++) {
+    id += Math.floor(Math.random() * 16).toString(16);
+  }
+  return id;
+}
+
 /**
  * Shared starter for the public mutation and the cron tick. One check per
  * 5 minutes globally, regardless of who asks: on cooldown returns false,
@@ -187,7 +196,10 @@ export const publicationCursor = internalQuery({
  * stalled check, and `finish` already ignores results that aren't the
  * active startedAt, so re-arming is safe.
  */
-async function startCheck(ctx: MutationCtx): Promise<boolean> {
+async function startCheck(
+  ctx: MutationCtx,
+  monitorCheckInId: string | null = null,
+): Promise<boolean> {
   const now = Date.now();
   const existing = await ctx.db
     .query("checks")
@@ -204,7 +216,10 @@ async function startCheck(ctx: MutationCtx): Promise<boolean> {
   };
   if (existing) await ctx.db.patch(existing._id, patch);
   else await ctx.db.insert("checks", patch);
-  await ctx.scheduler.runAfter(0, internal.watch.poll, { startedAt: now });
+  await ctx.scheduler.runAfter(0, internal.watch.poll, {
+    startedAt: now,
+    monitorCheckInId,
+  });
   return true;
 }
 
@@ -269,7 +284,16 @@ export const requestCheck = mutation({
 export const tick = internalMutation({
   args: {},
   returns: v.boolean(),
-  handler: (ctx) => startCheck(ctx),
+  handler: async (ctx) => {
+    const monitorCheckInId = env.SENTRY_CRON_SLUG ? newCheckInId() : null;
+    const started = await startCheck(ctx, monitorCheckInId);
+    if (!started && monitorCheckInId) {
+      await ctx.scheduler.runAfter(0, internal.sentry.completeSkippedCron, {
+        checkInId: monitorCheckInId,
+      });
+    }
+    return started;
+  },
 });
 
 /**
@@ -353,9 +377,16 @@ export const enrichPublicationBatch = internalAction({
  * or alter its status.
  */
 export const poll = internalAction({
-  args: { startedAt: v.number() },
+  args: {
+    startedAt: v.number(),
+    monitorCheckInId: v.union(v.string(), v.null()),
+  },
   returns: v.null(),
-  handler: async (ctx, { startedAt }) => {
+  handler: async (ctx, { startedAt, monitorCheckInId }) => {
+    const jobStartedAt = Date.now();
+    if (monitorCheckInId) {
+      await reportCronCheckIn("in_progress", { checkInId: monitorCheckInId });
+    }
     let result: Pair | null = null;
     let publication: PublicationReading | null = null;
     let failureKind: WatchFailureKind = "unknown";
@@ -389,8 +420,16 @@ export const poll = internalAction({
       result,
       publication: result ? publication : null,
     });
-    // Best-effort and isolated from status: one event on failure, one when a
-    // later check recovers. Quiet runs send nothing.
+    // Best-effort and isolated from status: close the cron monitor execution,
+    // then send one event on failure or one when a later check recovers. Quiet
+    // manual runs send nothing. A stale superseded execution is deliberately
+    // left open so Sentry can surface it as a timeout rather than a success.
+    if (monitorCheckInId && outcome !== "stale") {
+      await reportCronCheckIn(outcome === "failed" ? "error" : "ok", {
+        checkInId: monitorCheckInId,
+        durationSeconds: Math.max(0, (Date.now() - jobStartedAt) / 1000),
+      });
+    }
     if (outcome === "failed") {
       await reportEvent("Chicago source check failed", "error", { failureKind });
     } else if (outcome === "recovered") {
