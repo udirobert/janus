@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** deepseek-v4p1-flash-1214-ultrafast (offline advisory generation via Fireworks Nexus)
 - **Started:** 2026-12-16T00:43:58Z
-- **Last updated:** 2026-12-22T13:10:00Z
+- **Last updated:** 2026-12-22T13:15:00Z
 
 ## Partner evidence
 
@@ -70,3 +70,6 @@ After production verification, the existing Week 2 entry was edited once rather 
 
 ### 2026-12-22 - 5e70d6c
 Reframed the product boundary without pretending coverage that does not exist. Janus now brands as an evidence ledger for public payments, with Chicago explicitly labeled the first market/ledger rather than the whole product. The method page states the expansion boundary plainly: a second market must earn its own source adapter, frozen snapshot, mechanical join artifacts, publication watcher, provenance and annotation namespace. The shared watcher now has a narrow `activeMarket` seam for market identity, source host and dataset IDs, while the Python ingestion pipeline remains honestly Chicago-specific until a second adapter is needed. Verification after the change: 44/44 tests, `tsc --noEmit`, `pipeline/check.py`, desktop/mobile rendering, and no horizontal overflow (`README.md`, `docs/index.html`, `docs/app.js`, `docs/portal.js`, `test/watch.test.ts`).
+
+### 2026-12-22 - market-framing entry edit
+Published the market-framing commits (`5e70d6c`, `a98be0f`) to GitHub Pages, verified the real production title/tagline, eyebrow, judge proof and live batch rendering, and edited the Week 2 entry once more with the rebranded first-viewport capture. The approved 275-character summary now reads: "Janus faces public payments with contracts. First market: Chicago — 498,131 payments/$122.4B; 41–46% of payment dollars since 2022 lack contract numbers. Its watchdog explains republication live. First delta: 238 rows/$43M, 99.6% direct-voucher, with a replacement candidate." The uploaded screenshot hash exactly matches the production capture now stored in `docs/images/janus-week2-live-proof.png`; only Convex and Sentry remain checked. On reload the form showed `in the gallery`, and the public Week 2 gallery displayed the new copy and image.
