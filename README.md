@@ -17,7 +17,26 @@ The headline findings, computed mechanically from the city's own fields:
 
 ### First market, not the whole product
 
-Chicago is currently the only ledger, and Janus does **not** claim multi-city support yet. A market becomes a candidate only when it publishes enough of the evidence chain: an independently inspectable contract register and payment record, a stable join key, bulk/reproducible snapshots under open-data terms, and row- or dataset-level change signals sufficient for publication watching. Launching one then requires its own source adapter, frozen snapshot, mechanical join artifacts, publication watcher, provenance artifact and annotation namespace. The shared watcher isolates active-market identity and source endpoints in `docs/portal.js`; the Python ingestion pipeline remains Chicago-specific until a second adapter is actually needed. That is the boundary: extensible architecture, no fake coverage claims.
+Chicago is currently the only ledger, and Janus does **not** claim multi-city support yet. A market becomes a candidate only when it publishes enough of the evidence chain: an independently inspectable contract register and payment record, a stable join key, bulk/reproducible snapshots under open-data terms, and row- or dataset-level change signals sufficient for publication watching. Launching one then requires its own source adapter, frozen snapshot, mechanical join artifacts, publication watcher, provenance artifact and annotation namespace. The shared watcher isolates active-market identity and source endpoints in `docs/portal.js`. That is the boundary: extensible architecture, no fake coverage claims.
+
+### Second-market adapter evidence — validation only
+
+San Francisco is the first second-market candidate to pass the initial evidence screen. This is **not** explorer coverage, market switching, or a live watcher; the public app still serves only Chicago. The initial adapter exists because the source evidence supports it:
+
+- DataSF publishes separate [Supplier Contracts](https://data.sfgov.org/City-Management-and-Ethics/Supplier-Contracts/cqi5-hm2d) and [Vendor Payments (Vouchers)](https://data.sfgov.org/City-Management-and-Ethics/Vendor-Payments-Vouchers-/n9pm-xkyq) datasets, with a shared contract key and explicit `Direct Payments` payment-path semantics.
+- In the adapter's FY2027 validation slice — 248,223 voucher accounting distribution lines totaling about **$8.548B** — 111,291 lines / about **$3.828B** carry a contract key. Of that contract-keyed activity, **99.7008% of rows and 99.8981% of dollars** match a Supplier Contracts register key.
+- The slice partitions mechanically into register-matched contract lines (**110,958 / $3.824B**), contract keys missing from the register (**333 / $3.9M**), explicit direct payments (**78,041 / $4.532B**), and other uncontracted purchase-order lines (**58,891 / $188.5M**). Direct payment is a source-system path, not an accusation; debt service, benefits, intergovernmental payments and refunds can legitimately use it.
+- San Francisco cannot reuse Chicago's row-watermark watcher. DataSF republishes the payment extract as a full replacement: when validated, all **8,301,926** payment rows had one identical Socrata created/updated timestamp. The adapter therefore uses immutable compressed snapshots, canonical row multiset digests and multiset diffs. Socrata row IDs are publication-local provenance, not stable identity.
+
+The checkable evidence artifact is [`docs/data/markets/san-francisco/validation.json`](docs/data/markets/san-francisco/validation.json). The adapter code is deliberately isolated in `pipeline/pull_san_francisco.py`, `pipeline/validate_san_francisco.py`, `pipeline/diff_san_francisco.py` and `pipeline/markets/san_francisco.py`; `pipeline/check.py` now verifies the frozen slice, join partitions, canonical digests and snapshot-diff semantics offline. Before any future activation, Convex publication batches and annotations still need explicit market namespacing.
+
+To reproduce the validation slice (about 13MB compressed locally, ignored by git):
+
+```bash
+python3 pipeline/pull_san_francisco.py --fiscal-year 2027
+python3 pipeline/validate_san_francisco.py --fiscal-year 2027
+python3 pipeline/check.py
+```
 
 ## Live explorer
 
@@ -72,7 +91,7 @@ The overview has a **Source watch** panel: it compares the two live Chicago data
 
 ## Integrity rules
 
-- Integer-cent arithmetic throughout; no floats in money math.
+- Integer scaled-money arithmetic throughout; Chicago uses cents, while the San Francisco adapter uses exact ten-thousandth-dollar units because that source contains four-decimal voucher amounts. No floats in money math.
 - Every payment is classified by exactly one join method, and the method breakdown is published: `contract_number_exact` / `direct_voucher` / `unmatched_number`.
 - Bare-year check dates (`"2009"`) are year-precision forever. They are never assigned a fake day.
 - Unmatched contract numbers are counted and displayed, never silently dropped into either face.

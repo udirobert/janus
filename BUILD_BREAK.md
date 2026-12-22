@@ -16,6 +16,8 @@ As of the Week 2 check on 2026-12-21, the approved Week 2 gallery had only two e
 
 Strategic positioning has also broadened without inflating the evidence claim: Janus now presents itself as an evidence ledger for public payments, with Chicago as the first market/ledger rather than a Chicago-only product. This is not multi-city support; the method page and README explicitly say a second market must earn the same source adapter, frozen snapshot, mechanical join artifacts, publication watcher, provenance and annotation namespace. That framing is stronger for judges because it separates a portable thesis from current coverage.
 
+**Second-market adapter assessment, 2026-12-22:** San Francisco is now validated as the first second-market candidate, but only at adapter/evidence level. The FY2027 slice verifies 248,223 voucher distribution lines, a 99.8981% dollar-weighted contract-register match rate for contract-keyed lines, explicit direct-payment/uncontracted-PO partitioning, immutable compressed snapshots, canonical multiset digests and a tested snapshot-diff implementation. Critically, DataSF full-replacement publication means Chicago's row-watermark watcher cannot be reused. This strengthens the expansion thesis materially, but it is **not yet a reason to edit the gallery entry again**: there is no market switcher, explorer surface, live watcher, Convex namespace migration, or user-visible San Francisco ledger. Keep the entry as-is unless one of those becomes real before the deadline.
+
 The remainder of this note is preserved as the original Week 1 conversion analysis. Where it describes the Convex integration as a gap or the decision as open, the update above supersedes it.
 
 ## Why janus is the candidate

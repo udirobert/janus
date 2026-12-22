@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** deepseek-v4p1-flash-1214-ultrafast (offline advisory generation via Fireworks Nexus)
 - **Started:** 2026-12-16T00:43:58Z
-- **Last updated:** 2026-12-22T13:15:00Z
+- **Last updated:** 2026-12-22T14:04:24Z
 
 ## Partner evidence
 
@@ -73,3 +73,6 @@ Reframed the product boundary without pretending coverage that does not exist. J
 
 ### 2026-12-22 - market-framing entry edit
 Published the market-framing commits (`5e70d6c`, `a98be0f`) to GitHub Pages, verified the real production title/tagline, eyebrow, judge proof and live batch rendering, and edited the Week 2 entry once more with the rebranded first-viewport capture. The approved 275-character summary now reads: "Janus faces public payments with contracts. First market: Chicago — 498,131 payments/$122.4B; 41–46% of payment dollars since 2022 lack contract numbers. Its watchdog explains republication live. First delta: 238 rows/$43M, 99.6% direct-voucher, with a replacement candidate." The uploaded screenshot hash exactly matches the production capture now stored in `docs/images/janus-week2-live-proof.png`; only Convex and Sentry remain checked. On reload the form showed `in the gallery`, and the public Week 2 gallery displayed the new copy and image.
+
+### 2026-12-22 - San Francisco adapter validation
+Selected San Francisco as the first evidence-qualified second-market candidate and built the initial adapter without changing the public Chicago ledger. The FY2027 validation slice contains 248,223 voucher accounting distribution lines / $8,548,123,954.8597 plus 50,762 Supplier Contracts project-team rows across 33,494 distinct register keys. Of the 111,291 lines carrying a contract key, 99.7008% of rows and 99.8981% of dollars match the register; the full slice partitions into 110,958 register-matched lines, 333 unmatched-key lines, 78,041 explicit Direct Payments lines, and 58,891 other uncontracted purchase-order lines. DataSF republishes payments as a full replacement — all 8,301,926 rows shared one Socrata row timestamp when validated — so the market is explicitly `snapshot-diff`, not Chicago-style row-watermark ingestion. The adapter writes immutable compressed snapshot directories, canonical row multiset digests, a validation artifact, and a tested multiset diff implementation; exact ten-thousandth-dollar integer units handle four-decimal source amounts. This is validation evidence only: no market switcher, explorer coverage, live watcher, or Convex namespace activation. Verification: 44/44 tests, `tsc --noEmit`, and `pipeline/check.py` including the San Francisco frozen-snapshot and synthetic diff checks (`pipeline/markets/san_francisco.py`, `pipeline/pull_san_francisco.py`, `pipeline/validate_san_francisco.py`, `pipeline/diff_san_francisco.py`, `docs/data/markets/san-francisco/validation.json`, `README.md`).

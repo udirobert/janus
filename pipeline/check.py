@@ -2,10 +2,24 @@
 """Zero-dependency verification of the published Janus data artifacts."""
 
 import csv
+import gzip
 import json
 import sys
+import tempfile
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
+
+from markets.san_francisco import (
+    CONTRACT_HASH_FIELDS,
+    PAYMENT_HASH_FIELDS,
+    PAYMENT_PATHS,
+    PATH_REGISTER_MATCHED,
+    PATH_CONTRACT_UNMATCHED,
+    canon_contract,
+    payment_path,
+)
+from validate_san_francisco import money, money_units, multiset_digest, sha256_file
+from diff_san_francisco import compare as compare_sf_snapshots
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "docs" / "data"
@@ -40,6 +54,124 @@ def load():
         return None
     check("load", True, ", ".join(f"{n}.json" for n in FILES))
     return data
+
+
+def check_san_francisco_validation():
+    artifact_path = DATA_DIR / "markets" / "san-francisco" / "validation.json"
+    try:
+        artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
+        payments_path = ROOT / artifact["snapshots"]["payments"]["path"]
+        contracts_path = ROOT / artifact["snapshots"]["contracts"]["path"]
+        failures = []
+
+        for label, path, snapshot, fields in (
+            ("payments", payments_path, artifact["snapshots"]["payments"], PAYMENT_HASH_FIELDS),
+            ("contracts", contracts_path, artifact["snapshots"]["contracts"], CONTRACT_HASH_FIELDS),
+        ):
+            if sha256_file(path) != snapshot["sha256Compressed"]:
+                failures.append(f"{label} compressed sha256 mismatch")
+            digest = multiset_digest(path, fields)
+            for key in ("rows", "distinctCanonicalRows", "duplicateRowInstances", "canonicalRowMultisetSha256"):
+                if digest[key] != snapshot[key]:
+                    failures.append(f"{label} {key} mismatch")
+
+        register_keys = set()
+        contract_rows = 0
+        contract_rows_without_key = 0
+        with gzip.open(contracts_path, "rt", encoding="utf-8", newline="") as fh:
+            for row in csv.DictReader(fh):
+                contract_rows += 1
+                key = canon_contract(row.get("contract_no"))
+                if key:
+                    register_keys.add(key)
+                else:
+                    contract_rows_without_key += 1
+
+        path_totals = {key: {"rows": 0, "units": 0} for key in PAYMENT_PATHS}
+        payment_rows = 0
+        payment_units = 0
+        with gzip.open(payments_path, "rt", encoding="utf-8", newline="") as fh:
+            for row in csv.DictReader(fh):
+                amount = money_units(row.get("vouchers_paid"))
+                path, _contract_key = payment_path(row, register_keys)
+                payment_rows += 1
+                payment_units += amount
+                path_totals[path]["rows"] += 1
+                path_totals[path]["units"] += amount
+
+        totals = artifact["totals"]
+        join = artifact["joinEvidence"]
+        if payment_rows != totals["paymentRows"]:
+            failures.append(f"payment rows {payment_rows} != {totals['paymentRows']}")
+        if money(payment_units) != totals["paymentDollars"]:
+            failures.append(f"payment dollars {money(payment_units)} != {totals['paymentDollars']}")
+        for path in PAYMENT_PATHS:
+            published = totals["paths"][path]
+            actual = path_totals[path]
+            if actual["rows"] != published["rows"] or money(actual["units"]) != published["dollars"]:
+                failures.append(f"{path} partition mismatch")
+        if path_totals[PATH_REGISTER_MATCHED]["rows"] != join["matchedRows"]:
+            failures.append("matched row count mismatch")
+        if money(path_totals[PATH_REGISTER_MATCHED]["units"]) != join["matchedDollars"]:
+            failures.append("matched dollar total mismatch")
+        if path_totals[PATH_CONTRACT_UNMATCHED]["rows"] != join["unmatchedRows"]:
+            failures.append("unmatched row count mismatch")
+        if money(path_totals[PATH_CONTRACT_UNMATCHED]["units"]) != join["unmatchedDollars"]:
+            failures.append("unmatched dollar total mismatch")
+        if contract_rows != join["contractRows"] or contract_rows_without_key != join["contractRowsWithoutKey"]:
+            failures.append("contract row grain mismatch")
+        if len(register_keys) != join["distinctRegisterKeys"]:
+            failures.append("distinct register-key count mismatch")
+        failed_invariants = [row["name"] for row in artifact.get("invariants", []) if not row.get("ok")]
+        if failed_invariants:
+            failures.append("published invariant failure: " + "; ".join(failed_invariants[:2]))
+
+        check(
+            "san francisco adapter validation",
+            not failures,
+            f"FY{artifact['scope']['paymentsFiscalYears'][0]} slice verified: {payment_rows} voucher distribution lines, "
+            f"{contract_rows} contract rows, canonical snapshot digests and join partitions match"
+            if not failures
+            else "; ".join(failures[:4]),
+        )
+    except Exception as exc:  # noqa: BLE001
+        check("san francisco adapter validation", False, f"{artifact_path}: {exc}")
+
+
+def check_san_francisco_snapshot_diff():
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            before = tmp / "before.csv.gz"
+            after = tmp / "after.csv.gz"
+            common = {field: "same" for field in PAYMENT_HASH_FIELDS}
+            common.update({"fiscal_year": "2027", "voucher": "v-common", "vouchers_paid": "10.00"})
+            old = dict(common, voucher="v-changed", vouchers_paid="20.00")
+            new = dict(common, voucher="v-changed", vouchers_paid="21.00")
+            for path, rows in ((before, [common, old]), (after, [common, new])):
+                with gzip.open(path, "wt", encoding="utf-8", newline="") as fh:
+                    writer = csv.DictWriter(fh, fieldnames=list(PAYMENT_HASH_FIELDS), lineterminator="\n")
+                    writer.writeheader()
+                    writer.writerows(rows)
+            result = compare_sf_snapshots("payments", before, after, "vouchers_paid")
+            ok = (
+                not result["sameCanonicalMultiset"]
+                and result["addedCanonicalRowInstances"] == 1
+                and result["removedCanonicalRowInstances"] == 1
+                and result["addedDistinctCanonicalRows"] == 1
+                and result["removedDistinctCanonicalRows"] == 1
+            )
+            check(
+                "san francisco snapshot diff",
+                ok,
+                "one changed canonical payment row is reported as one removed plus one added row instance"
+                if ok
+                else json.dumps({key: result[key] for key in (
+                    "sameCanonicalMultiset", "addedCanonicalRowInstances", "removedCanonicalRowInstances"
+                )}),
+            )
+    except Exception as exc:  # noqa: BLE001
+        check("san francisco snapshot diff", False, str(exc))
 
 
 def main():
@@ -185,6 +317,9 @@ def main():
         )
     except Exception as exc:  # noqa: BLE001
         check("replacement evidence", False, f"{replacement_path.name}: {exc}")
+
+    check_san_francisco_validation()
+    check_san_francisco_snapshot_diff()
 
     return 0 if all(results) else 1
 

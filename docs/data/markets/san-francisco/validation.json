@@ -1,0 +1,533 @@
+{
+  "artifactType": "janus-market-validation",
+  "artifactVersion": 1,
+  "generatedAt": "2026-12-22T14:00:53+00:00",
+  "market": {
+    "key": "san-francisco",
+    "name": "San Francisco",
+    "sourceName": "City and County of San Francisco",
+    "sourceHost": "https://data.sfgov.org",
+    "publicationMode": "snapshot-diff",
+    "datasets": {
+      "contracts": "cqi5-hm2d",
+      "payments": "n9pm-xkyq",
+      "purchaseOrders": "p5r5-fd7g"
+    },
+    "sourceGrain": {
+      "payments": "voucher accounting distribution line",
+      "contracts": "supplier project-team constituent row"
+    },
+    "integrationBoundary": {
+      "watcher": "snapshot-diff only; Chicago row-watermark ingestion is invalid for this source",
+      "snapshotIdentity": "canonical row multiset; Socrata row IDs are publication-local provenance",
+      "namespace": "future Convex publication batches and annotations require an explicit market key before activation"
+    }
+  },
+  "moneyUnits": {
+    "scale": 10000,
+    "quantum": "0.0001",
+    "representation": "exact integer units in pipeline arithmetic; JSON dollar numbers are decimal renderings"
+  },
+  "scope": {
+    "paymentsFiscalYears": [
+      "2027"
+    ],
+    "coverage": "initial validation slice, not full history",
+    "coverageNote": "Supplier Contracts begin with FY2018-era PeopleSoft data; Vendor Payments extend back to FY2007. This slice validates adapter mechanics before any full-history backfill."
+  },
+  "sourceEvidence": {
+    "datasets": {
+      "contracts": {
+        "id": "cqi5-hm2d",
+        "landingUrl": "https://data.sfgov.org/City-Management-and-Ethics/Supplier-Contracts/cqi5-hm2d",
+        "aggregateQuery": "https://data.sfgov.org/resource/cqi5-hm2d.json?%24query=select+count%28%2A%29+as+rows%2Ccount%28contract_no%29+as+keyed%2Ccount%28distinct+contract_no%29+as+distinct_keys",
+        "metadataQuery": "https://data.sfgov.org/api/views/cqi5-hm2d.json",
+        "rowsUpdatedAt": 1797851194
+      },
+      "payments": {
+        "id": "n9pm-xkyq",
+        "landingUrl": "https://data.sfgov.org/City-Management-and-Ethics/Vendor-Payments-Vouchers-/n9pm-xkyq",
+        "aggregateQuery": "https://data.sfgov.org/resource/n9pm-xkyq.json?%24query=select+count%28%2A%29+as+rows%2Csum%28vouchers_paid%29+as+dollars+where+fiscal_year%3D%272027%27",
+        "metadataQuery": "https://data.sfgov.org/api/views/n9pm-xkyq.json",
+        "rowsUpdatedAt": 1797883891
+      }
+    },
+    "paymentSystemTimestampQuery": "https://data.sfgov.org/resource/n9pm-xkyq.json?%24query=select+count%28%2A%29+as+rows%2Cmin%28%3Acreated_at%29+as+min_created%2Cmax%28%3Acreated_at%29+as+max_created%2Cmin%28%3Aupdated_at%29+as+min_updated%2Cmax%28%3Aupdated_at%29+as+max_updated",
+    "paymentSystemTimestamps": {
+      "rows": "8301926",
+      "min_created": "2026-12-21T11:32:01.116Z",
+      "max_created": "2026-12-21T11:32:01.116Z",
+      "min_updated": "2026-12-21T11:32:01.116Z",
+      "max_updated": "2026-12-21T11:32:01.116Z"
+    },
+    "publicationModeEvidence": {
+      "mode": "snapshot-diff",
+      "systemTimestampsReplaceRows": true,
+      "interpretation": "DataSF republishes the payment extract as a full replacement: the minimum and maximum Socrata row created/updated timestamps are identical across the dataset. Socrata row IDs and row system timestamps are therefore publication provenance, not stable row identity or row-level change signals."
+    }
+  },
+  "snapshots": {
+    "payments": {
+      "path": "data/raw/san-francisco/20261222T133550Z/payments-fy2027.csv.gz",
+      "sha256Compressed": "ec2f5da3778fbe967ccc72f1abcf45231efa1cd793fc23f54d795c0a38252b6c",
+      "hashFields": [
+        "fiscal_year",
+        "department_code",
+        "department",
+        "program_code",
+        "program",
+        "character",
+        "object",
+        "sub_object",
+        "purchase_order",
+        "vendor",
+        "vouchers_paid",
+        "voucher",
+        "contract_number",
+        "contract_title",
+        "purchasing_authority_title"
+      ],
+      "rows": 248223,
+      "distinctCanonicalRows": 247786,
+      "duplicateRowInstances": 437,
+      "canonicalRowMultisetSha256": "8c3131da7b848df56e7166a1dace0b41434149f53413e7fc730928acd65f4ca5"
+    },
+    "contracts": {
+      "path": "data/raw/san-francisco/20261222T133550Z/contracts.csv.gz",
+      "sha256Compressed": "fb3dd5aee2945f2370890b99a6bd36d41c71640678f6ae993dd682641ce3b695",
+      "hashFields": [
+        "contract_no",
+        "contract_title",
+        "term_start_date",
+        "term_end_date",
+        "contract_type",
+        "purchasing_authority",
+        "sole_source_flg",
+        "department_code",
+        "department",
+        "prime_contractor",
+        "project_team_supplier",
+        "project_team_constituent",
+        "scope_of_work",
+        "agreed_amt",
+        "consumed_amt",
+        "pmt_amt",
+        "remaining_amt"
+      ],
+      "rows": 50762,
+      "distinctCanonicalRows": 50762,
+      "duplicateRowInstances": 0,
+      "canonicalRowMultisetSha256": "c8f5305b53d5ba4c8ce2261a2206f2d3ce086a03082f3ac4ec932c94db51dca3"
+    }
+  },
+  "totals": {
+    "paymentRows": 248223,
+    "paymentDollars": 8548123954.8597,
+    "paymentRowsWithContractKey": 111291,
+    "paymentDollarsWithContractKey": 3827894493.3389,
+    "paths": {
+      "register_matched_contract": {
+        "rows": 110958,
+        "dollars": 3823993773.2589
+      },
+      "contract_key_not_in_register": {
+        "rows": 333,
+        "dollars": 3900720.08
+      },
+      "direct_payment": {
+        "rows": 78041,
+        "dollars": 4531746139.12
+      },
+      "uncontracted_purchase_order": {
+        "rows": 58891,
+        "dollars": 188483322.4008
+      }
+    }
+  },
+  "joinEvidence": {
+    "contractRows": 50762,
+    "contractRowsWithKey": 50761,
+    "contractRowsWithoutKey": 1,
+    "distinctRegisterKeys": 33494,
+    "registerRowsPerKeyMax": 198,
+    "matchedRows": 110958,
+    "matchedDollars": 3823993773.2589,
+    "unmatchedRows": 333,
+    "unmatchedDollars": 3900720.08,
+    "matchRates": {
+      "rows": 0.997008,
+      "dollars": 0.998981
+    },
+    "topUnmatchedContractKeys": [
+      {
+        "contractNumber": "1000034023",
+        "rows": 6,
+        "dollars": 974172.0
+      },
+      {
+        "contractNumber": "1000006124",
+        "rows": 17,
+        "dollars": 652087.92
+      },
+      {
+        "contractNumber": "1000032841",
+        "rows": 7,
+        "dollars": 560534.3
+      },
+      {
+        "contractNumber": "1000026767",
+        "rows": 1,
+        "dollars": 394184.0
+      },
+      {
+        "contractNumber": "1000028815",
+        "rows": 6,
+        "dollars": 257561.03
+      },
+      {
+        "contractNumber": "1000037065",
+        "rows": 4,
+        "dollars": 189585.64
+      },
+      {
+        "contractNumber": "1000037901",
+        "rows": 4,
+        "dollars": 158888.75
+      },
+      {
+        "contractNumber": "1000037178",
+        "rows": 6,
+        "dollars": 99061.75
+      },
+      {
+        "contractNumber": "1000003541",
+        "rows": 6,
+        "dollars": 77616.0
+      },
+      {
+        "contractNumber": "1000021445",
+        "rows": 5,
+        "dollars": 70791.4
+      },
+      {
+        "contractNumber": "1000032618",
+        "rows": 6,
+        "dollars": 35859.64
+      },
+      {
+        "contractNumber": "1000038284",
+        "rows": 1,
+        "dollars": 34899.0
+      },
+      {
+        "contractNumber": "1000038492",
+        "rows": 4,
+        "dollars": 28657.34
+      },
+      {
+        "contractNumber": "1000039135",
+        "rows": 4,
+        "dollars": 25775.36
+      },
+      {
+        "contractNumber": "1000031350",
+        "rows": 20,
+        "dollars": 25429.11
+      },
+      {
+        "contractNumber": "1000039198",
+        "rows": 1,
+        "dollars": 24759.87
+      },
+      {
+        "contractNumber": "1000039138",
+        "rows": 4,
+        "dollars": 18213.15
+      },
+      {
+        "contractNumber": "1000038924",
+        "rows": 6,
+        "dollars": 14502.0
+      },
+      {
+        "contractNumber": "1000039115",
+        "rows": 6,
+        "dollars": 11562.12
+      },
+      {
+        "contractNumber": "1000038966",
+        "rows": 6,
+        "dollars": 10557.72
+      }
+    ]
+  },
+  "directPaymentEvidence": {
+    "topVendors": [
+      {
+        "vendor": "J P MORGAN CHASE BANK NA",
+        "rows": 267,
+        "dollars": 938141856.19
+      },
+      {
+        "vendor": "THE BANK OF NEW YORK MELLON",
+        "rows": 1,
+        "dollars": 714495000.0
+      },
+      {
+        "vendor": "US BANK NATIONAL ASSOCIATION",
+        "rows": 214,
+        "dollars": 463583357.5
+      },
+      {
+        "vendor": "BLUE SHIELD OF CALIF",
+        "rows": 254,
+        "dollars": 328125060.83
+      },
+      {
+        "vendor": "THE BANK OF NEW YORK MELLON TRUST CO NA",
+        "rows": 20,
+        "dollars": 327126665.6
+      },
+      {
+        "vendor": "KAISER FOUNDATION HEALTH PLAN INC",
+        "rows": 6,
+        "dollars": 317224934.99
+      },
+      {
+        "vendor": "Single Payment Payees",
+        "rows": 34918,
+        "dollars": 293505234.96
+      },
+      {
+        "vendor": "THE DEPOSITORY TRUST COMPANY",
+        "rows": 15,
+        "dollars": 215400828.5
+      },
+      {
+        "vendor": "STATE OF CALIF DEPT OF HEALTH CARE SVCS",
+        "rows": 52,
+        "dollars": 202050593.11
+      },
+      {
+        "vendor": "Voya Institutional Plan Services LLC",
+        "rows": 26,
+        "dollars": 158835306.73
+      },
+      {
+        "vendor": "CITY COLLEGE OF SAN FRANCISCO",
+        "rows": 17,
+        "dollars": 158796285.71
+      },
+      {
+        "vendor": "THE NORTHERN TRUST COMPANY",
+        "rows": 13,
+        "dollars": 73201238.06
+      },
+      {
+        "vendor": "CALPERS",
+        "rows": 3,
+        "dollars": 33939885.89
+      },
+      {
+        "vendor": "DELTA DENTAL PLAN OF CALIFORNIA",
+        "rows": 49,
+        "dollars": 33700264.77
+      },
+      {
+        "vendor": "SF TOURISM IMPROVEMENT DIST MGMT CORP",
+        "rows": 7,
+        "dollars": 30560117.09
+      },
+      {
+        "vendor": "SAN FRANCISCO COUNTY TRANSPORTATION AUTH",
+        "rows": 3,
+        "dollars": 25037407.61
+      },
+      {
+        "vendor": "HSA AP Interface Supplier",
+        "rows": 13743,
+        "dollars": 22081375.43
+      },
+      {
+        "vendor": "U S TREASURY",
+        "rows": 3,
+        "dollars": 20168812.98
+      },
+      {
+        "vendor": "STATE OF CALIF STATE TREAS CASH MGT DIV",
+        "rows": 115,
+        "dollars": 17784368.75
+      },
+      {
+        "vendor": "STATE OF CALIF -DEPT OF INDL RELATIONS",
+        "rows": 29,
+        "dollars": 11945820.91
+      }
+    ],
+    "topDepartments": [
+      {
+        "department": "RET Retirement System",
+        "rows": 276,
+        "dollars": 1111676420.53
+      },
+      {
+        "department": "GEN General City - Unallocated",
+        "rows": 9012,
+        "dollars": 988951988.96
+      },
+      {
+        "department": "HSS Health Service System",
+        "rows": 747,
+        "dollars": 711770307.31
+      },
+      {
+        "department": "PUC Public Utilities Commsn",
+        "rows": 1339,
+        "dollars": 432551438.81
+      },
+      {
+        "department": "AIR Airport Commission",
+        "rows": 872,
+        "dollars": 325255583.23
+      },
+      {
+        "department": "DPH Public Health",
+        "rows": 12806,
+        "dollars": 211531500.45
+      },
+      {
+        "department": "TTX Treasurer-Tax Collector",
+        "rows": 14269,
+        "dollars": 203940201.4
+      },
+      {
+        "department": "CCD SF Communtiy College Dist",
+        "rows": 16,
+        "dollars": 169907302.76
+      },
+      {
+        "department": "USD County Education Office",
+        "rows": 13,
+        "dollars": 149516853.45
+      },
+      {
+        "department": "HSA Human Services Agency",
+        "rows": 14324,
+        "dollars": 28724712.61
+      },
+      {
+        "department": "MTA Municipal Transprtn Agncy",
+        "rows": 4249,
+        "dollars": 25508804.4
+      },
+      {
+        "department": "CTA SF County Transprtn Auth",
+        "rows": 2,
+        "dollars": 25000000.0
+      },
+      {
+        "department": "ADM GSA - City Administrator",
+        "rows": 1479,
+        "dollars": 22807553.8
+      },
+      {
+        "department": "MYR Mayor",
+        "rows": 68,
+        "dollars": 22128112.12
+      },
+      {
+        "department": "CRT Superior Court",
+        "rows": 3280,
+        "dollars": 18972636.58
+      },
+      {
+        "department": "CON Controller",
+        "rows": 179,
+        "dollars": 13289320.55
+      },
+      {
+        "department": "HRD Human Resources",
+        "rows": 82,
+        "dollars": 12505605.29
+      },
+      {
+        "department": "SHF Sheriff",
+        "rows": 4247,
+        "dollars": 9853727.55
+      },
+      {
+        "department": "PRT Port",
+        "rows": 303,
+        "dollars": 7717595.15
+      },
+      {
+        "department": "REC Recreation & Park Commsn",
+        "rows": 608,
+        "dollars": 7469260.36
+      }
+    ]
+  },
+  "invariants": [
+    {
+      "name": "payment row count matches independent source aggregate",
+      "actual": 248223,
+      "expected": 248223,
+      "ok": true
+    },
+    {
+      "name": "payment dollar total matches independent source aggregate",
+      "actual": 8548123954.8597,
+      "expected": 8548123954.8597,
+      "ok": true
+    },
+    {
+      "name": "payment-path rows partition the slice",
+      "actual": 248223,
+      "expected": 248223,
+      "ok": true
+    },
+    {
+      "name": "payment-path dollars partition the slice",
+      "actual": 8548123954.8597,
+      "expected": 8548123954.8597,
+      "ok": true
+    },
+    {
+      "name": "matched plus unmatched contract-key rows equal keyed rows",
+      "actual": 111291,
+      "expected": 111291,
+      "ok": true
+    },
+    {
+      "name": "matched plus unmatched contract-key dollars equal keyed dollars",
+      "actual": 3827894493.3389,
+      "expected": 3827894493.3389,
+      "ok": true
+    },
+    {
+      "name": "contract row count matches independent source aggregate",
+      "actual": 50762,
+      "expected": 50762,
+      "ok": true
+    },
+    {
+      "name": "contract register key cardinality matches independent source aggregate",
+      "actual": 33494,
+      "expected": 33494,
+      "ok": true
+    },
+    {
+      "name": "canonical payment hash covers every slice row",
+      "actual": 248223,
+      "expected": 248223,
+      "ok": true
+    }
+  ],
+  "caveats": [
+    "Payment rows are voucher accounting distribution lines, not one row per check or one row per voucher.",
+    "Direct Payments are a source-system payment path, not evidence of impropriety; debt service, benefits, intergovernmental payments, refunds and other mandatory payments can legitimately use it.",
+    "Supplier Contracts are project-team constituent rows, not one row per contract; contract keys must be collapsed deliberately.",
+    "Some direct-payment rows use aggregate payees such as Single Payment Payees, so vendor-level interpretation is narrower than Chicago's.",
+    "This artifact validates the adapter boundary and join evidence. It is not yet a full explorer build or a live watcher integration."
+  ]
+}
