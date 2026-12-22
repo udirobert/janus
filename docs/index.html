@@ -21,6 +21,7 @@
   </div>
   <nav id="nav">
     <a href="#overview" data-view="overview">Overview</a>
+    <a href="#markets" data-view="markets">Markets</a>
     <a href="#uncontracted" data-view="uncontracted">Uncontracted</a>
     <a href="#vendors" data-view="vendors">Vendors</a>
     <a href="#departments" data-view="departments">Departments</a>
@@ -66,6 +67,11 @@
         </article>
         <article>
           <span class="pathnum">4</span>
+          <h3>Expansion evidence</h3>
+          <p>San Francisco's FY2027 adapter slice is mechanically validated — not yet live coverage. <a href="#markets">Inspect markets</a>.</p>
+        </article>
+        <article>
+          <span class="pathnum">5</span>
           <h3>The method</h3>
           <p>Every figure is reproducible from the city's two public datasets. <a href="#method">Inspect the method</a>.</p>
         </article>
@@ -149,6 +155,14 @@
     <h2>Recent contract awards</h2>
     <p class="explain">The other face: contracts as the city approves them. Each payment in the record should trace back to one of these — or be visibly without one.</p>
     <table id="awardtable"><thead><tr><th>Approved</th><th>Contract</th><th>Vendor</th><th>Department</th><th class="num">Award</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section id="view-markets" class="view hidden">
+    <p class="eyebrow">Market expansion · evidence before coverage</p>
+    <h2>Markets</h2>
+    <p class="explain">Janus is built to expand beyond one city, but coverage claims must be earned market by market. Chicago is the only live ledger. San Francisco is a validated adapter slice: mechanically checked source evidence, not yet a full explorer or watcher.</p>
+    <div id="market-index"></div>
+    <div id="sf-market"></div>
   </section>
 
   <section id="view-method" class="view hidden">

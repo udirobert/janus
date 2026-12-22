@@ -10,7 +10,7 @@
   --right-face-bright: #a86c32;
   --rule: #ddd7ca;
   --rule-soft: #eae5da;
-  --muted: #6b7078;
+  --muted: #646a72;
   --accent: #b3432b;
   --shadow-sm: 0 1px 2px rgba(20, 21, 26, 0.04), 0 1px 1px rgba(20, 21, 26, 0.03);
   --shadow-md: 0 6px 20px rgba(20, 21, 26, 0.07), 0 1px 2px rgba(20, 21, 26, 0.05);
@@ -108,7 +108,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 30px 32px 72px; }
 
 /* ---------- type ---------- */
 h2 { font-family: var(--serif); font-size: 23px; margin: 30px 0 14px; letter-spacing: -0.01em; font-weight: 700; }
-h2 .h2note { font-family: var(--sans); font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 10px; letter-spacing: 0; }
+h2 .h2note, h3 .h2note { font-family: var(--sans); font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 10px; letter-spacing: 0; }
 h3 { font-size: 15px; margin: 20px 0 10px; letter-spacing: 0.005em; }
 .explain { font-size: 14.5px; color: var(--muted); max-width: 780px; margin-bottom: 18px; }
 .srcnote { font-size: 12.5px; color: var(--muted); margin-top: 18px; }
@@ -240,7 +240,7 @@ footer { border-top: 1px solid var(--rule); padding: 22px 32px; font-size: 12.5p
 }
 .judge-path .eyebrow { margin-top: 0; }
 .judge-path h2 { margin: 6px 0 14px; font-size: 21px; }
-.pathgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.pathgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .pathgrid article {
   position: relative; border: 1px solid var(--rule-soft); border-radius: 8px; background: rgba(255,255,255,0.72);
   padding: 13px 14px 13px 43px; min-height: 118px;
@@ -305,6 +305,85 @@ footer { border-top: 1px solid var(--rule); padding: 22px 32px; font-size: 12.5p
 .rowids a:focus-visible { outline: 2px solid var(--left-face-bright); outline-offset: 1px; border-radius: 2px; }
 
 #dv-payments td:nth-child(3) { white-space: nowrap; }
+
+/* ---------- markets ---------- */
+.market-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 18px 0 28px; }
+.market-card {
+  border: 1px solid var(--rule-soft); border-radius: 10px; background: var(--card);
+  padding: 18px 20px; box-shadow: var(--shadow-sm);
+}
+.market-card-live { border-left: 4px solid var(--left-face); }
+.market-card:not(.market-card-live) { border-left: 4px solid var(--right-face); }
+.market-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 7px; }
+.market-card-head h3 { margin: 0; font-family: var(--serif); font-size: 21px; }
+.market-card p { font-size: 13.8px; color: var(--muted); }
+.market-status {
+  display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  border-radius: 999px; padding: 2px 8px; border: 1px solid;
+}
+.status-live { color: #315d36; border-color: #afc5a8; background: #f3f8ef; }
+.status-validated { color: var(--right-face); border-color: #d8b996; background: #fff8ed; }
+.market-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 14px 0; }
+.market-stats .stat { padding: 12px 12px; }
+.market-stats .stat .v { font-size: 19px; overflow-wrap: anywhere; }
+.market-stats .stat .k { font-size: 11px; }
+.market-links { margin-top: 10px; font-size: 13px; }
+.market-links a { color: var(--left-face-bright); font-weight: 650; }
+.market-detail {
+  border: 1px solid var(--rule-soft); border-radius: 10px; background: var(--card);
+  padding: 20px 22px; margin-top: 20px; box-shadow: var(--shadow-md);
+}
+.market-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.market-detail-head h2 { margin-top: 5px; }
+.artifact-link {
+  font-family: var(--mono); font-size: 12px; color: var(--left-face-bright); text-decoration: none;
+  border: 1px solid var(--rule); border-radius: 6px; padding: 6px 10px; background: #fffdfa;
+}
+.artifact-link:hover, .artifact-link:focus-visible { border-color: var(--left-face-bright); }
+.market-proof-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0 22px; }
+.market-proof-grid .stat { padding: 13px 13px; }
+.market-proof-grid .stat .v { font-size: 20px; overflow-wrap: anywhere; }
+.market-proof-grid .stat .k { font-size: 11px; }
+.partitionbar {
+  display: flex; width: 100%; height: 24px; overflow: hidden; border-radius: 5px;
+  background: var(--paper-deep); border: 1px solid var(--rule-soft); margin-bottom: 10px;
+}
+.partitionbar span { display: block; min-width: 0; }
+.swatch {
+  display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px;
+  vertical-align: -1px;
+}
+.table-scroll { overflow-x: auto; max-width: 100%; }
+.table-scroll:focus-visible { outline: 2px solid var(--left-face-bright); outline-offset: 2px; border-radius: 3px; }
+.markettable { min-width: 520px; background: transparent; }
+.cols .markettable { min-width: 430px; font-size: 12.8px; }
+.partition-table { margin-bottom: 6px; }
+.evidence-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 18px 0; }
+.evidence-card {
+  border: 1px solid var(--rule-soft); border-radius: 8px; background: #fffdfa;
+  padding: 15px 17px;
+}
+.evidence-card h3 { margin-top: 0; }
+.evidence-card p { font-size: 13.5px; color: var(--muted); margin-bottom: 10px; }
+.hashlist { font-size: 12.8px; }
+.hashlist div { display: grid; grid-template-columns: 118px 1fr; gap: 10px; padding: 5px 0; border-bottom: 1px dotted var(--rule-soft); }
+.hashlist div:last-child { border-bottom: 0; }
+.hashlist dt { color: var(--muted); }
+.hashlist dd { overflow-wrap: anywhere; }
+.hashlist code { font-size: 10.5px; overflow-wrap: anywhere; }
+.market-caveats { padding-left: 22px; font-size: 13.8px; color: var(--muted); max-width: 830px; }
+.market-caveats li { margin: 6px 0; }
+@media (max-width: 900px) {
+  .market-grid, .evidence-grid { grid-template-columns: 1fr; }
+  .market-proof-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .market-detail { padding: 15px 14px; }
+  .market-stats { grid-template-columns: 1fr; }
+  .market-proof-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .market-proof-grid .stat .v { font-size: 17px; }
+  .hashlist div { grid-template-columns: 1fr; gap: 1px; }
+}
 
 /* ---------- motion ---------- */
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

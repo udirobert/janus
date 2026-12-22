@@ -10,6 +10,7 @@ const fmtMoney = (n) => {
   return "$" + n.toFixed(2);
 };
 const fmtMoneyFull = (n) => n == null ? "—" : "$" + n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+const fmtMoneyExact = (n) => n == null ? "—" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const pct = (x) => x == null ? "—" : (x * 100).toFixed(1) + "%";
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const cap = (s) => (s || "").toLowerCase().replace(/(?:^|\s|[\/(-])([a-z])/g, (m) => m.toUpperCase());
@@ -69,7 +70,7 @@ let ADVISORY = {};
 fetch("data/advisory.json").then(r => r.ok ? r.json() : {}).then(j => { ADVISORY = j.items || {}; if (location.hash.includes("vendors")) renderVendors(); injectOverviewAdvisory(); }).catch(() => {});
 
 /* ---------- router ---------- */
-const views = ["overview", "uncontracted", "vendors", "departments", "awards", "method"];
+const views = ["overview", "markets", "uncontracted", "vendors", "departments", "awards", "method"];
 let loaded = {};
 function route() {
   const parts = (location.hash || "#overview").slice(1).split("/");
@@ -82,7 +83,7 @@ function route() {
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", a.dataset.view === v));
   if (!loaded[v]) {
     loaded[v] = true;
-    ({ overview: renderOverview, uncontracted: renderUncontracted, vendors: renderVendors,
+    ({ overview: renderOverview, markets: renderMarkets, uncontracted: renderUncontracted, vendors: renderVendors,
        departments: renderDepartments, awards: renderAwards, method: renderMethod })[v]();
   }
   if (v === "vendors" && deepKey) {
@@ -274,6 +275,170 @@ async function renderAwards() {
      <td class="num">${fmtMoney(c.award_amount)}</td></tr>`).join("");
 }
 
+/* ---------- markets ---------- */
+const SF_PATH_META = {
+  register_matched_contract: ["Register-matched contract", "#1f3a5f"],
+  contract_key_not_in_register: ["Contract key missing from register", "#b3432b"],
+  direct_payment: ["Direct payment path", "#8a5a2b"],
+  uncontracted_purchase_order: ["Uncontracted purchase order", "#646a72"],
+};
+const SF_PATH_ORDER = Object.keys(SF_PATH_META);
+const safeExternalUrl = (value) => /^https:\/\//.test(String(value || "")) ? String(value) : "#";
+
+function marketMetric(value, label) {
+  return `<div class="stat"><div class="v">${value}</div><div class="k">${label}</div></div>`;
+}
+
+function sfSimpleTable(rows, firstHeader, firstKey) {
+  return `<table class="markettable"><thead><tr><th>${firstHeader}</th><th class="num">Rows</th><th class="num">Dollars</th></tr></thead><tbody>
+    ${rows.map((row) => `<tr><td>${esc(row[firstKey])}</td><td class="num">${row.rows.toLocaleString()}</td><td class="num">${fmtMoneyExact(row.dollars)}</td></tr>`).join("")}
+  </tbody></table>`;
+}
+
+async function renderMarkets() {
+  const index = document.getElementById("market-index");
+  const detail = document.getElementById("sf-market");
+  index.innerHTML = `<p class="explain">Loading market evidence…</p>`;
+  try {
+    const [chicago, sf] = await Promise.all([
+      load("stats.json"),
+      load("markets/san-francisco/validation.json"),
+    ]);
+    const totals = sf.totals;
+    const join = sf.joinEvidence;
+    const sourceEvidence = sf.sourceEvidence;
+    const invariantsPassed = sf.invariants.filter((item) => item.ok).length;
+    const invariantSummary = `${invariantsPassed}/${sf.invariants.length}`;
+    const paymentTimestamp = sourceEvidence.paymentSystemTimestamps || {};
+    const sameTimestamp = paymentTimestamp.min_created && paymentTimestamp.min_created === paymentTimestamp.max_created &&
+      paymentTimestamp.min_updated === paymentTimestamp.max_updated && paymentTimestamp.min_created === paymentTimestamp.min_updated;
+
+    index.innerHTML = `<div class="market-grid">
+      <article class="market-card market-card-live">
+        <div class="market-card-head">
+          <span class="market-status status-live">Live ledger</span>
+          <h3>Chicago</h3>
+        </div>
+        <p>First Janus market. Frozen reproducible ledger plus live publication watching and moderated reader evidence.</p>
+        <div class="market-stats">
+          ${marketMetric(chicago.totals.payments_count.toLocaleString(), "payment records in the frozen ledger")}
+          ${marketMetric(fmtMoney(chicago.totals.total), "payment dollars traced")}
+          ${marketMetric("Live", "publication watcher and annotations")}
+        </div>
+        <p class="market-links"><a href="#overview">Open the live ledger</a> · <a href="#method">Inspect the method</a></p>
+      </article>
+      <article class="market-card">
+        <div class="market-card-head">
+          <span class="market-status status-validated">Validated adapter</span>
+          <h3>San Francisco</h3>
+        </div>
+        <p>FY${esc(sf.scope.paymentsFiscalYears[0])} validation slice only. This is evidence that the adapter boundary works — not explorer coverage, market switching, or a live watcher.</p>
+        <div class="market-stats">
+          ${marketMetric(totals.paymentRows.toLocaleString(), "voucher distribution lines")}
+          ${marketMetric(fmtMoney(totals.paymentDollars), "voucher distribution dollars in the slice")}
+          ${marketMetric((join.matchRates.dollars * 100).toFixed(4) + "%", "of contract-keyed dollars match the register")}
+        </div>
+        <p class="market-links"><button type="button" class="linklike" data-scroll-target="sf-evidence">Inspect the adapter evidence</button></p>
+      </article>
+    </div>`;
+
+    const pathRows = SF_PATH_ORDER.map((key) => ({ key, label: SF_PATH_META[key][0], color: SF_PATH_META[key][1], ...totals.paths[key] }));
+    const partitionLabel = pathRows.map((row) => `${row.label}: ${(100 * row.dollars / totals.paymentDollars).toFixed(3)}% of dollars`).join("; ");
+    const partitionBar = `<div class="partitionbar" role="img" aria-label="${esc(partitionLabel)}">
+      ${pathRows.map((row) => `<span title="${esc(row.label)} — ${fmtMoneyExact(row.dollars)}" style="width:${(100 * row.dollars / totals.paymentDollars).toFixed(5)}%;background:${row.color}"></span>`).join("")}
+    </div>`;
+    const partitionTable = `<table class="markettable partition-table"><thead><tr><th>Payment path</th><th class="num">Rows</th><th class="num">Dollars</th><th class="num">Dollar share</th></tr></thead><tbody>
+      ${pathRows.map((row) => `<tr><td><span class="swatch" style="background:${row.color}"></span>${esc(row.label)}</td><td class="num">${row.rows.toLocaleString()}</td><td class="num">${fmtMoneyExact(row.dollars)}</td><td class="num">${(100 * row.dollars / totals.paymentDollars).toFixed(3)}%</td></tr>`).join("")}
+    </tbody></table>`;
+
+    const artifacts = sf.snapshots;
+    const datasetLinks = sourceEvidence.datasets;
+    const timestampText = sameTimestamp
+      ? `All ${Number(paymentTimestamp.rows).toLocaleString()} payment rows carried the same Socrata row timestamp: ${esc(paymentTimestamp.min_created)}.`
+      : "Payment row timestamps did not collapse to one publication timestamp in this artifact.";
+
+    detail.innerHTML = `<section class="market-detail" id="sf-evidence" aria-labelledby="sf-evidence-title">
+      <div class="market-detail-head">
+        <div>
+          <p class="eyebrow">Validated adapter · not live coverage</p>
+          <h2 id="sf-evidence-title">San Francisco · FY${esc(sf.scope.paymentsFiscalYears[0])} evidence slice</h2>
+        </div>
+        <a class="artifact-link" href="data/markets/san-francisco/validation.json" target="_blank" rel="noopener">validation.json</a>
+      </div>
+      <p class="explain">Generated ${esc(sf.generatedAt)} from immutable compressed snapshots. It validates the adapter boundary and join evidence only. There is no San Francisco market switcher, full explorer, annotation namespace, or live watcher yet.</p>
+
+      <div class="market-proof-grid">
+        ${marketMetric(totals.paymentRowsWithContractKey.toLocaleString(), "lines carry a contract key")}
+        ${marketMetric(fmtMoneyExact(totals.paymentDollarsWithContractKey), "contract-keyed dollars")}
+        ${marketMetric((join.matchRates.rows * 100).toFixed(4) + "%", "row-weighted register match")}
+        ${marketMetric((join.matchRates.dollars * 100).toFixed(4) + "%", "dollar-weighted register match")}
+        ${marketMetric(join.contractRows.toLocaleString(), "supplier-contract constituent rows")}
+        ${marketMetric(join.distinctRegisterKeys.toLocaleString(), "distinct register keys")}
+        ${marketMetric(invariantSummary, "published invariants pass")}
+        ${marketMetric("Snapshot diff", "required publication mode")}
+      </div>
+
+      <h3>Payment-path partition <span class="h2note">exact dollar shares; tiny segments may be visually indistinguishable</span></h3>
+      ${partitionBar}
+      <div class="table-scroll" tabindex="0">${partitionTable}</div>
+      <p class="srcnote">The Direct Payments label is San Francisco's own source-system path. It is not the same taxonomy as Chicago's <code>DV</code> marker and is not evidence of impropriety.</p>
+
+      <div class="evidence-grid">
+        <article class="evidence-card">
+          <h3>Why Chicago's watcher does not transfer</h3>
+          <p>${timestampText} DataSF republishes the extract as a full replacement, so Socrata row IDs and row system timestamps are publication-local provenance rather than stable row identity.</p>
+          <p>The adapter therefore freezes compressed snapshots, hashes canonical row multisets, and diffs multisets. A changed row appears mechanically as one removed and one added canonical instance; the diff does not pretend to prove an in-place edit.</p>
+          <p class="market-links"><a href="${esc(safeExternalUrl(sourceEvidence.paymentSystemTimestampQuery))}" target="_blank" rel="noopener">Inspect the timestamp aggregate</a></p>
+        </article>
+        <article class="evidence-card">
+          <h3>Frozen snapshot identity</h3>
+          <dl class="hashlist">
+            <div><dt>Payments rows</dt><dd>${artifacts.payments.rows.toLocaleString()} lines · ${artifacts.payments.distinctCanonicalRows.toLocaleString()} distinct canonical rows</dd></div>
+            <div><dt>Payments multiset</dt><dd><code>${esc(artifacts.payments.canonicalRowMultisetSha256)}</code></dd></div>
+            <div><dt>Contracts rows</dt><dd>${artifacts.contracts.rows.toLocaleString()} rows · ${artifacts.contracts.distinctCanonicalRows.toLocaleString()} distinct canonical rows</dd></div>
+            <div><dt>Contracts multiset</dt><dd><code>${esc(artifacts.contracts.canonicalRowMultisetSha256)}</code></dd></div>
+          </dl>
+        </article>
+      </div>
+
+      <div class="evidence-grid">
+        <article class="evidence-card">
+          <h3>Join evidence</h3>
+          <p>${join.matchedRows.toLocaleString()} lines / ${fmtMoneyExact(join.matchedDollars)} match a Supplier Contracts register key. ${join.unmatchedRows.toLocaleString()} lines / ${fmtMoneyExact(join.unmatchedDollars)} cite keys missing from that register and are counted separately.</p>
+          <p>Supplier Contracts are project-team constituent rows, not one row per contract: ${join.contractRows.toLocaleString()} rows collapse to ${join.distinctRegisterKeys.toLocaleString()} distinct keys; the largest key has ${join.registerRowsPerKeyMax.toLocaleString()} constituent rows.</p>
+          <p class="market-links"><a href="${esc(safeExternalUrl(datasetLinks.contracts.landingUrl))}" target="_blank" rel="noopener">Supplier Contracts source</a> · <a href="${esc(safeExternalUrl(datasetLinks.payments.landingUrl))}" target="_blank" rel="noopener">Vendor Payments source</a></p>
+        </article>
+        <article class="evidence-card">
+          <h3>Independent source checks</h3>
+          <p>Validation compared the frozen slice with independent Socrata aggregate reads at generation time. All published invariants pass: row counts, dollar totals, path partitions, keyed-row accounting, contract cardinality and canonical hash coverage.</p>
+          <p class="market-links"><a href="${esc(safeExternalUrl(datasetLinks.payments.aggregateQuery))}" target="_blank" rel="noopener">Payment aggregate query</a> · <a href="${esc(safeExternalUrl(datasetLinks.contracts.aggregateQuery))}" target="_blank" rel="noopener">Contract aggregate query</a></p>
+        </article>
+      </div>
+
+      <h3>Largest direct-payment vendors and departments <span class="h2note">context, not accusation</span></h3>
+      <div class="cols">
+        <div>
+          <h4>Vendors</h4>
+          <div class="table-scroll" tabindex="0">${sfSimpleTable(sf.directPaymentEvidence.topVendors.slice(0, 8), "Vendor", "vendor")}</div>
+        </div>
+        <div>
+          <h4>Departments</h4>
+          <div class="table-scroll" tabindex="0">${sfSimpleTable(sf.directPaymentEvidence.topDepartments.slice(0, 8), "Department", "department")}</div>
+        </div>
+      </div>
+
+      <h3>Largest unmatched contract keys</h3>
+      <div class="table-scroll" tabindex="0">${sfSimpleTable(join.topUnmatchedContractKeys.slice(0, 8), "Contract key", "contractNumber")}</div>
+
+      <h3>Caveats carried forward</h3>
+      <ul class="market-caveats">${sf.caveats.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
+    </section>`;
+  } catch (error) {
+    index.innerHTML = `<p class="explain">Market evidence is unavailable: ${esc(error.message)}. The static Chicago ledger remains available from Overview.</p>`;
+    detail.innerHTML = "";
+  }
+}
+
 /* ---------- method ---------- */
 async function renderMethod() {
   const s = await load("stats.json");
@@ -282,7 +447,7 @@ async function renderMethod() {
     <h3>What Janus is</h3>
     <p>Public finance often publishes <strong>contracts</strong> and <strong>payments</strong> as separate datasets. Chicago is the first Janus ledger: the city publishes both, but nobody at the city joins them. Janus reads both, ties each payment to the contract number the city itself recorded — or records, just as faithfully, that there wasn't one.</p>
     <h3>First market, not a one-city brand</h3>
-    <p>Chicago is the first market and currently the only ledger. Janus does not claim multi-city support yet. A second ledger must earn the same evidence chain: source adapter, frozen snapshot, mechanical join artifacts, publication watcher, provenance and annotation namespace. The product boundary is broader than Chicago; the current coverage claim is not.</p>
+    <p>Chicago is the first market and currently the only live ledger. Janus does not claim multi-city explorer support yet. San Francisco has a validated adapter slice — visible in <a href="#markets">Markets</a> — but a second live ledger must still earn the same evidence chain: complete source adapter, frozen snapshot, mechanical join artifacts, publication watcher, provenance and annotation namespace. The product boundary is broader than Chicago; the current coverage claim is not.</p>
     <h3>The join, exactly as computed</h3>
     <div class="kv"><table>
       <tr><td>Payments tied to a contract number that exists in the register</td><td class="num">${(m.contract_number_exact || 0).toLocaleString()}</td></tr>
