@@ -15,7 +15,22 @@ RAW = Path("data/raw")
 OUT = Path("docs/data")
 OUT.mkdir(parents=True, exist_ok=True)
 
-RETRIEVED_AT = datetime.now(timezone.utc).isoformat(timespec="seconds")
+def snapshot_timestamp():
+    """Preserve the frozen snapshot timestamp across code-only rebuilds."""
+    now = datetime.now(timezone.utc)
+    existing = OUT / "stats.json"
+    try:
+        if existing.exists():
+            prior_text = json.loads(existing.read_text())["meta"]["retrieved_at"]
+            prior = datetime.fromisoformat(prior_text.replace("Z", "+00:00"))
+            newest_input = max((RAW / name).stat().st_mtime for name in ("payments.csv", "contracts.csv"))
+            if newest_input <= prior.timestamp():
+                return prior_text
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return now.isoformat(timespec="seconds")
+
+RETRIEVED_AT = snapshot_timestamp()
 
 # ---------- normalization ----------
 
@@ -71,7 +86,8 @@ def load_payments():
 def load_contracts():
     rows = []
     with open(RAW / "contracts.csv", newline="") as f:
-        for r in csv.DictReader(f):
+        for i, r in enumerate(csv.DictReader(f)):
+            r["_row_index"] = i
             rows.append(r)
     return rows
 
@@ -81,18 +97,31 @@ contracts = load_contracts()
 print(f"payments={len(payments)} contracts={len(contracts)}", flush=True)
 
 # ---------- index contracts ----------
-# contract number -> list of revision rows sorted by revision number
+# contract number -> visible contract-register rows in source order. Chicago
+# publishes original awards and modifications as rows in this one register.
 contracts_by_num = defaultdict(list)
 for c in contracts:
     num = canon_contract(c["purchase_order_contract_number"])
     if num:
         contracts_by_num[num].append(c)
-for num in contracts_by_num:
-    contracts_by_num[num].sort(key=lambda c: int(c["revision_number"] or 0) if (c["revision_number"] or "0").isdigit() else 0)
 
-def best_revision(num):
-    rows = contracts_by_num.get(num)
-    return rows[-1] if rows else None
+def approval_day(row):
+    return (row.get("approval_date") or "")[:10]
+
+def source_order(row):
+    return int(row.get("_row_index") or 0)
+
+def earliest_action(rows):
+    return min(rows, key=lambda r: (approval_day(r) or "9999-99-99", source_order(r)))
+
+def latest_action(rows):
+    return max(rows, key=lambda r: (approval_day(r) or "0000-00-00", source_order(r)))
+
+def initial_action(rows):
+    for row in rows:
+        if (row.get("revision_number") or "").strip() == "0":
+            return row
+    return earliest_action(rows)
 
 # ---------- process payments ----------
 vendors = defaultdict(lambda: {
@@ -182,27 +211,40 @@ for p in payments:
 print(f"join methods: {dict(methods)}", flush=True)
 
 # ---------- contracts rollups ----------
+# Chicago's register contains both original awards and signed modification rows.
+# `award_amount` on a summary is therefore the signed sum of all visible rows for
+# that contract number, never merely the amount on the latest modification.
 contract_summaries = {}
 for num, rows in contracts_by_num.items():
-    latest = rows[-1]
+    revision_zero = next((r for r in rows if (r.get("revision_number") or "").strip() == "0"), None)
+    first = initial_action(rows)
+    latest = latest_action(rows)
+    visible_total_c = sum(cents(r.get("award_amount")) for r in rows)
     contract_summaries[num] = {
         "number": num,
         "revisions": len(rows),
-        "type": latest.get("contract_type") or "",
-        "description": (latest.get("purchase_order_description") or "")[:160],
-        "vendor": latest.get("vendor_name") or "",
-        "vendor_key": norm_vendor(latest.get("vendor_name") or ""),
-        "department": latest.get("department") or "",
-        "award_amount": money(cents(latest.get("award_amount"))),
-        "approval_date": (latest.get("approval_date") or "")[:10],
-        "start_date": (latest.get("start_date") or "")[:10],
+        "type": first.get("contract_type") or "",
+        "description": (first.get("purchase_order_description") or "")[:160],
+        "vendor": first.get("vendor_name") or "",
+        "vendor_key": norm_vendor(first.get("vendor_name") or ""),
+        "department": first.get("department") or "",
+        "award_amount": money(visible_total_c),
+        "initial_award_amount": money(cents(revision_zero.get("award_amount"))) if revision_zero else None,
+        "latest_action_amount": money(cents(latest.get("award_amount"))),
+        "approval_date": approval_day(first),
+        "latest_action_date": approval_day(latest),
+        "has_initial_award": revision_zero is not None,
+        "start_date": (first.get("start_date") or "")[:10],
         "end_date": (latest.get("end_date") or "")[:10],
-        "procurement_type": latest.get("procurement_type") or "",
+        "procurement_type": first.get("procurement_type") or "",
     }
 
-# recent awards feed
+# recent awards feed: initial award rows only, so modifications are not
+# mislabeled as new awards. The amount shown here is the revision-zero amount,
+# not the later visible modification total.
 recent_awards = sorted(
-    (cs for cs in contract_summaries.values() if cs["approval_date"]),
+    (cs for cs in contract_summaries.values()
+     if cs["has_initial_award"] and cs["approval_date"]),
     key=lambda c: c["approval_date"], reverse=True)[:60]
 
 # ---------- emit artifacts ----------

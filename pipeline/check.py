@@ -6,6 +6,7 @@ import gzip
 import json
 import sys
 import tempfile
+from collections import defaultdict
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from diff_san_francisco import compare as compare_sf_snapshots
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "docs" / "data"
 SNAPSHOT_PAYMENTS = ROOT / "data" / "raw" / "payments.csv"
+SNAPSHOT_CONTRACTS = ROOT / "data" / "raw" / "contracts.csv"
 FILES = ["stats", "vendors", "departments", "uncontracted"]
 CENT = Decimal("0.01")
 
@@ -54,6 +56,101 @@ def load():
         return None
     check("load", True, ", ".join(f"{n}.json" for n in FILES))
     return data
+
+
+def check_chicago_contract_rollups():
+    """Verify published contract summaries against the frozen Chicago register."""
+    try:
+        with (DATA_DIR / "vendor_details.json").open(encoding="utf-8") as fh:
+            vendor_details = json.load(fh)
+        with (DATA_DIR / "awards.json").open(encoding="utf-8") as fh:
+            awards = json.load(fh)
+
+        def parse_cents(raw):
+            try:
+                return int(round(float((raw or "0").replace(",", "")) * 100))
+            except ValueError:
+                return 0
+
+        def money_decimal(cents_value):
+            return Decimal(cents_value) / Decimal(100)
+
+        def approval_day(row):
+            return (row.get("approval_date") or "")[:10]
+
+        def earliest(rows):
+            return min(rows, key=lambda r: (approval_day(r) or "9999-99-99", r["_row_index"]))
+
+        def latest(rows):
+            return max(rows, key=lambda r: (approval_day(r) or "0000-00-00", r["_row_index"]))
+
+        by_number = defaultdict(list)
+        with SNAPSHOT_CONTRACTS.open(newline="", encoding="utf-8") as fh:
+            for index, row in enumerate(csv.DictReader(fh)):
+                row["_row_index"] = index
+                number = (row.get("purchase_order_contract_number") or "").strip().upper()
+                number = "".join(number.split())
+                if number:
+                    by_number[number].append(row)
+
+        failures = []
+        compared = set()
+
+        def compare_summary(summary, context):
+            number = summary.get("number", "")
+            rows = by_number.get(number)
+            if not rows:
+                failures.append(f"{context} {number}: missing from frozen register")
+                return
+            revision_zero = next((r for r in rows if (r.get("revision_number") or "").strip() == "0"), None)
+            first = revision_zero or earliest(rows)
+            last = latest(rows)
+            expected = {
+                "award_amount": money_decimal(sum(parse_cents(r.get("award_amount")) for r in rows)),
+                "latest_action_amount": money_decimal(parse_cents(last.get("award_amount"))),
+                "approval_date": approval_day(first),
+                "latest_action_date": approval_day(last),
+                "has_initial_award": revision_zero is not None,
+                "revisions": len(rows),
+            }
+            for field, expected_value in expected.items():
+                actual_value = summary.get(field)
+                if isinstance(expected_value, Decimal):
+                    actual_value = dec(actual_value)
+                if actual_value != expected_value:
+                    failures.append(f"{context} {number} {field}: artifact {actual_value} != register {expected_value}")
+            if revision_zero is not None:
+                expected_initial = money_decimal(parse_cents(revision_zero.get("award_amount")))
+                if dec(summary.get("initial_award_amount")) != expected_initial:
+                    failures.append(
+                        f"{context} {number} initial_award_amount: artifact "
+                        f"{summary.get('initial_award_amount')} != register {expected_initial}"
+                    )
+            elif summary.get("initial_award_amount") is not None:
+                failures.append(f"{context} {number} initial_award_amount present without revision zero")
+
+        for vendor_key, vendor in vendor_details.get("vendors", {}).items():
+            for summary in vendor.get("contracts", []):
+                number = summary.get("number", "")
+                if number in compared:
+                    continue
+                compared.add(number)
+                compare_summary(summary, f"vendor {vendor_key}")
+
+        for position, summary in enumerate(awards.get("recent", []), start=1):
+            compare_summary(summary, f"recent award {position}")
+            if not summary.get("has_initial_award"):
+                failures.append(f"recent award {position} {summary.get('number')}: not a revision-zero initial award")
+
+        check(
+            "chicago contract rollups",
+            not failures,
+            f"{len(compared)} vendor-detail contracts and {len(awards.get('recent', []))} recent awards match signed visible register totals"
+            if not failures
+            else "; ".join(failures[:4]),
+        )
+    except Exception as exc:  # noqa: BLE001
+        check("chicago contract rollups", False, str(exc))
 
 
 def check_san_francisco_validation():
@@ -318,6 +415,7 @@ def main():
     except Exception as exc:  # noqa: BLE001
         check("replacement evidence", False, f"{replacement_path.name}: {exc}")
 
+    check_chicago_contract_rollups()
     check_san_francisco_validation()
     check_san_francisco_snapshot_diff()
 

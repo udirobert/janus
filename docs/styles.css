@@ -128,6 +128,7 @@ code { background: var(--paper-deep); padding: 1px 6px; border-radius: 4px; font
 
 /* ---------- tables ---------- */
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; background: var(--card); }
+table[tabindex]:focus-visible { outline: 2px solid var(--left-face-bright); outline-offset: 2px; }
 th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
 th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); border-bottom: 2px solid var(--ink); }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

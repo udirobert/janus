@@ -230,14 +230,14 @@ window.openVendor = async function (key) {
     <div class="faces">
       <div class="face contracts">
         <h4>◐ Contracts face — what the city awarded</h4>
-        ${v.contracts.length ? `<table class="mini"><thead><tr><th>Contract</th><th>Type</th><th class="num">Award</th><th>Approved</th><th>Rev.</th></tr></thead><tbody>
+        ${v.contracts.length ? `<table class="mini" tabindex="0"><thead><tr><th>Contract</th><th>Type</th><th class="num">Award + mods</th><th>First approved</th><th>Rows</th></tr></thead><tbody>
           ${v.contracts.map(c => `<tr><td title="${esc(c.description)}">${esc(c.number)}</td><td>${esc(cap(c.type))}</td>
-            <td class="num">${fmtMoney(c.award_amount)}</td><td>${esc(c.approval_date || "—")}</td><td>${c.revisions}</td></tr>`).join("")}
+            <td class="num" title="${esc(`Signed sum of all visible award/modification rows. Initial award row: ${fmtMoneyExact(c.initial_award_amount)}. Latest register action ${c.latest_action_date || "date unknown"}: ${fmtMoneyExact(c.latest_action_amount)}.`)}">${fmtMoney(c.award_amount)}</td><td>${esc(c.approval_date || "—")}</td><td>${c.revisions}</td></tr>`).join("")}
         </tbody></table>` : `<p class="explain">No contracts in the contract dataset under the numbers this vendor's payments cite — or none at all.</p>`}
       </div>
       <div class="face payments">
         <h4>◑ Payments face — what the city actually paid</h4>
-        <table class="mini"><thead><tr><th class="num">Amount</th><th>Date</th><th>Contract</th></tr></thead><tbody>
+        <table class="mini" tabindex="0"><thead><tr><th class="num">Amount</th><th>Date</th><th>Contract</th></tr></thead><tbody>
           ${v.top_payments.map(p => `<tr><td class="num">${fmtMoneyFull(p.amount)}</td>
             <td>${esc(p.date || "—")}${p.precision === "year" ? ' <span class="pill">year only</span>' : ""}</td>
             <td>${p.contract === "DV" || !p.contract ? "<strong>DV</strong>" : esc(p.contract)}</td></tr>`).join("")}
@@ -251,7 +251,7 @@ window.openVendor = async function (key) {
     </div>
     ${adv ? `<div class="advisory"><span class="tag">Advisory — model-generated, not evidence</span>
       <p>${esc(adv)}</p></div>` : ""}
-    <p class="srcnote">Amounts aggregate the city's published payment rows; contract rows are the city's contract register. Vendor name variants are normalized (case, punctuation, corporate suffixes) — grouping is approximate and labeled as such.</p>`;
+    <p class="srcnote">Amounts aggregate the city's published payment rows. Contract award totals are signed sums across the visible award and modification rows in the city's contract register; negative modifications reduce the total, and a $0 blanket contract can mean “depends upon requirements,” not cancellation. Vendor name variants are normalized (case, punctuation, corporate suffixes) — grouping is approximate and labeled as such.</p>`;
   mountVendorNotes(box, { targetType: "vendor", targetKey: key, targetLabel: cap(v.display) });
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   box.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
@@ -272,7 +272,7 @@ async function renderAwards() {
   document.querySelector("#awardtable tbody").innerHTML = a.recent.map(c =>
     `<tr><td>${esc(c.approval_date)}</td><td title="${esc(c.description)}">${esc(c.number)}</td>
      <td>${esc(cap(c.vendor))}</td><td>${esc(cap(c.department))}</td>
-     <td class="num">${fmtMoney(c.award_amount)}</td></tr>`).join("");
+     <td class="num" title="Visible award plus signed modifications: ${esc(fmtMoneyExact(c.award_amount))}">${fmtMoney(c.initial_award_amount)}</td></tr>`).join("");
 }
 
 /* ---------- markets ---------- */
@@ -463,6 +463,7 @@ async function renderMethod() {
       <li><strong>Vendor grouping is approximate.</strong> Names are normalized for case, punctuation and corporate suffixes. Two spellings of one vendor merge; occasionally two vendors may share a normalized key.</li>
       <li><strong>Dates are uneven.</strong> Many rows carry only a year. We never invent a day — year-precision dates are labeled wherever shown.</li>
       <li><strong>The register has gaps.</strong> ${(m.unmatched_number || 0).toLocaleString()} payments cite contract numbers absent from the contracts dataset. They are counted separately, never folded into either face.</li>
+      <li><strong>Contract award totals are visible signed rollups, not guaranteed ceilings.</strong> Chicago publishes original awards and modifications as rows in one register. Janus sums the visible signed <code>award_amount</code> rows for each contract number; negative modifications reduce the total. A $0 blanket contract can be a depends-upon-requirements contract rather than a cancelled one, and incomplete legacy rows can make older rollups incomplete. The awards feed uses revision-zero initial rows only.</li>
       <li><strong>Contracted dollars skew large.</strong> Big-ticket payments are usually contracted, which is why the DV share of <em>dollars</em> is lower than the DV share of <em>transactions</em>. Both numbers are always shown side by side.</li>
     </ul>
     <h3>Provenance</h3>

@@ -128,11 +128,11 @@
     <div class="cols">
       <div>
         <h3>Largest direct-voucher totals by vendor</h3>
-        <table id="dv-vendors"><thead><tr><th>Vendor</th><th class="num">Direct-voucher total</th><th class="num">Share of their payments</th></tr></thead><tbody></tbody></table>
+        <table id="dv-vendors" tabindex="0"><thead><tr><th>Vendor</th><th class="num">Direct-voucher total</th><th class="num">Share of their payments</th></tr></thead><tbody></tbody></table>
       </div>
       <div>
         <h3>Largest single uncontracted payments</h3>
-        <table id="dv-payments"><thead><tr><th>Vendor</th><th class="num">Amount</th><th>Date</th><th>Department</th></tr></thead><tbody></tbody></table>
+        <table id="dv-payments" tabindex="0"><thead><tr><th>Vendor</th><th class="num">Amount</th><th>Date</th><th>Department</th></tr></thead><tbody></tbody></table>
       </div>
     </div>
   </section>
@@ -148,13 +148,13 @@
   <section id="view-departments" class="view hidden">
     <h2>Departments</h2>
     <p class="explain">Payments grouped by the department named on the voucher. Many payments are unattributed in the source data — that absence is itself part of the record.</p>
-    <table id="depttable"><thead><tr><th>Department</th><th class="num">Total paid</th><th class="num">Direct voucher</th><th class="num">DV share</th><th class="num">Payments</th></tr></thead><tbody></tbody></table>
+    <table id="depttable" tabindex="0"><thead><tr><th>Department</th><th class="num">Total paid</th><th class="num">Direct voucher</th><th class="num">DV share</th><th class="num">Payments</th></tr></thead><tbody></tbody></table>
   </section>
 
   <section id="view-awards" class="view hidden">
     <h2>Recent contract awards</h2>
-    <p class="explain">The other face: contracts as the city approves them. Each payment in the record should trace back to one of these — or be visibly without one.</p>
-    <table id="awardtable"><thead><tr><th>Approved</th><th>Contract</th><th>Vendor</th><th>Department</th><th class="num">Award</th></tr></thead><tbody></tbody></table>
+    <p class="explain">The other face: initial contract awards as the city approves them. This feed uses revision-zero rows only, so later modifications are not mislabeled as new awards. Each payment in the record should trace back to one of these — or be visibly without one.</p>
+    <table id="awardtable" tabindex="0"><thead><tr><th>Approved</th><th>Contract</th><th>Vendor</th><th>Department</th><th class="num">Initial award</th></tr></thead><tbody></tbody></table>
   </section>
 
   <section id="view-markets" class="view hidden">

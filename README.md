@@ -42,7 +42,7 @@ python3 pipeline/check.py
 
 **https://udirobert.github.io/janus/** — a static mirror that stays complete on its own (all ledger totals precomputed, no tracking), plus a live Convex layer doing the things a static site cannot: watching the city portal on a schedule, explaining what each republication changed, and carrying moderated reader notes. Every live feature degrades silently — without the deployment, the mirror still works.
 
-Views: overview with year-by-year contracted/uncontracted shape · markets evidence showing Chicago's live ledger beside San Francisco's validated adapter slice · uncontracted-spend leaderboards · vendor explorer showing each vendor's two faces (contracts awarded vs. payments received) · department breakdown · recent awards feed · full method page.
+Views: overview with year-by-year contracted/uncontracted shape · markets evidence showing Chicago's live ledger beside San Francisco's validated adapter slice · uncontracted-spend leaderboards · vendor explorer showing each vendor's two faces (signed award-plus-modification rollups vs. payments received) · department breakdown · revision-zero initial-awards feed · full method page.
 
 ### Week 2 live proof
 
@@ -97,6 +97,7 @@ The overview has a **Source watch** panel: it compares the two live Chicago data
 - Every payment is classified by exactly one join method, and the method breakdown is published: `contract_number_exact` / `direct_voucher` / `unmatched_number`.
 - Bare-year check dates (`"2009"`) are year-precision forever. They are never assigned a fake day.
 - Unmatched contract numbers are counted and displayed, never silently dropped into either face.
+- Chicago's contract register mixes original awards and signed modification rows. Vendor-facing award totals are signed sums across all visible rows for the contract number; negative modifications reduce them. Those totals are visible rollups, not guaranteed contract ceilings. The awards feed uses revision-zero initial rows only, so modifications are not mislabeled as new awards.
 - Vendor normalization (case/punctuation/corporate suffixes) is documented, approximate, and labeled as such wherever shown.
 - Contracted-vs-uncontracted is always shown as both a transaction share and a dollar share — they tell different stories and both are true.
 

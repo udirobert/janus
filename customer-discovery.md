@@ -259,11 +259,11 @@ Draft pitch for `booking@chihacknight.org`, not yet sent:
 
 > Janus is an evidence ledger for public payments, with Chicago as its first live market. It joins the city’s payment and contract datasets, separates contract-backed payments from direct vouchers and unmatched contract references, preserves source provenance, and watches the public payment record for republication. The current Chicago artifact covers 498,131 payment rows/rollups totaling $122.4B; since 2022, 41–46% of yearly payment dollars lack contract numbers. Direct vouchers are legitimate payment instruments, so the presentation would focus on what the record shape means operationally rather than treating it as wrongdoing.
 >
-> The talk would show, rather than pitch: how the frozen snapshot and mechanical join work; how the live Convex/Sentry-backed watcher caught two Chicago republication batches; what gross publication activity versus net movement means; why Socrata’s missing deletion log limits what can be proven; and how San Francisco became a validated second-market adapter without being falsely presented as live coverage. I would also be explicit about weaknesses: older payment rows are summarized, vendor normalization is approximate, direct-voucher semantics need domain review, and the current vendor-detail contract display needs better modification handling.
+> The talk would show, rather than pitch: how the frozen snapshot and mechanical join work; how the live Convex/Sentry-backed watcher caught two Chicago republication batches; what gross publication activity versus net movement means; why Socrata’s missing deletion log limits what can be proven; and how San Francisco became a validated second-market adapter without being falsely presented as live coverage. I would also be explicit about weaknesses: older payment rows are summarized, vendor normalization is approximate, direct-voucher semantics need domain review, and contract award totals are visible signed rollups rather than guaranteed contract ceilings.
 >
 > The intended audience takeaway is practical: how to build civic data tools that distinguish source facts, derived evidence, and model-generated interpretation; how to monitor data publications without mirroring entire datasets; and where journalists, researchers, and civic practitioners still need better public-payment evidence. I would welcome critical Q&A, especially from people who have worked with Chicago procurement, budget, or Socrata data.
 
-This pitch fits the community guidance because it is methodological, honest about failure modes, and not a product sale. It should not be sent until the contract-modification display issue below is either fixed or explicitly included as a limitation.
+This pitch fits the community guidance because it is methodological, honest about failure modes, and not a product sale. The contract-modification display issue found during preparation has been corrected; the pitch still carries the remaining rollup caveat honestly.
 
 ## Anchor-pilot ask
 
@@ -278,17 +278,20 @@ A pilot question should be narrow enough to verify manually. Examples:
 - inspect one recent republication batch and decide whether the evidence bridge is meaningful;
 - identify what metadata would make a payment-contract artifact usable in an editorial or research citation.
 
-## Pre-send accuracy note
+## Pre-send accuracy correction
 
-Preparation surfaced a real product issue that should be treated as a blocker before relying on vendor-detail links in outreach: the contract register represents modifications as distinct rows, but the current precomputed vendor-detail artifact uses the latest visible revision row's `award_amount` rather than a signed sum across visible revisions. For Rossi contract `102520`, the latest visible register row is a **$0** modification even though the visible signed award/modification total is **$96,505,650.60**. The current vendor page can therefore misrepresent long-lived modified contracts even though the raw pipeline data is correct.
+Preparation surfaced a real product issue: the contract register represents modifications as distinct rows, but the precomputed vendor-detail artifact previously used the latest visible revision row's `award_amount` rather than a signed sum across visible revisions. For Rossi contract `102520`, the latest visible register row is a **$0** modification even though the visible signed award/modification total is **$96,505,650.60**. That vendor page could therefore misrepresent long-lived modified contracts even though the raw pipeline data was correct.
 
-The Robert draft intentionally links the general prototype/method rather than the Rossi vendor deep link. Before sending evidence-first outreach that invites inspection of a vendor page, either:
+The correction is now implemented in `pipeline/build.py` and verified offline in `pipeline/check.py`:
 
-1. correct the contract rollup semantics in `pipeline/build.py` and rebuild the static artifacts; or
-2. omit vendor-detail links and keep the outreach framed as workflow discovery rather than a product demonstration.
+- vendor-facing `award_amount` is the signed sum across all visible award/modification rows;
+- `initial_award_amount`, `latest_action_amount`, first-visible approval date, and latest action date are carried separately;
+- the awards feed uses revision-zero initial rows only, so modifications are not mislabeled as new awards;
+- the UI labels the vendor column **Award + mods** and the method page states that these are visible signed rollups, not guaranteed ceilings;
+- the regression check recomputed **2,875** vendor-detail contracts and **60** recent awards against the frozen register.
 
-This is exactly the kind of friction customer discovery is meant to surface, but it is also a correctness issue independent of outreach.
+The Robert draft still intentionally links the general prototype/method rather than the Rossi vendor deep link. That remains a good first-contact choice because the current vendor page does not yet show per-contract payment totals side by side with the award/modification rollups; it is no longer because the award figures are wrong. Per-contract payment reconciliation is a promising product-learning candidate, but should not be built merely because it is imaginable — validate whether real users need it first.
 
 ## Initial execution state
 
-First three targets selected and drafts prepared for review. No outreach has been sent. The immediate next decision is whether to correct the contract-modification rollup before any demonstration-oriented message is sent.
+First three targets selected and drafts prepared for review. No outreach has been sent. The contract-modification accuracy blocker is corrected locally; before sending demonstration-oriented outreach, publish the correction and confirm the production vendor page no longer shows the misleading latest-modification amount.
