@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** deepseek-v4p1-flash-1214-ultrafast (offline advisory generation via Fireworks Nexus)
 - **Started:** 2026-12-16T00:43:58Z
-- **Last updated:** 2026-12-22T02:49:00Z
+- **Last updated:** 2026-12-22T13:10:00Z
 
 ## Partner evidence
 
@@ -67,3 +67,6 @@ The gross/net bridge is now explicit: **238 rows / $42,995,399.69 gross new acti
 
 ### 2026-12-22 - Week 2 entry edit
 After production verification, the existing Week 2 entry was edited once rather than piecemeal. The uploaded screenshot is the live production first viewport: headline finding, direct-voucher caveat, and judge path with the net/gross batch numbers plus replacement-candidate signal. The summary now reads: "Janus joins Chicago's contracts and payments: 498,131 payments/$122.4B; 41–46% of yearly dollars since 2022 lack contract numbers. Its watchdog explains republication live. First delta: 238 rows/$43.0M, 99.6% direct-voucher, with a source-linked replacement candidate." The uploaded image hash exactly matches `docs/images/janus-week2-live-proof.png`; only Convex and Sentry remain checked. Immediately after saving the form briefly showed `in review`; on reload it showed `in the gallery`, and the public Week 2 gallery displayed Janus with the new summary and screenshot among four submissions.
+
+### 2026-12-22 - 5e70d6c
+Reframed the product boundary without pretending coverage that does not exist. Janus now brands as an evidence ledger for public payments, with Chicago explicitly labeled the first market/ledger rather than the whole product. The method page states the expansion boundary plainly: a second market must earn its own source adapter, frozen snapshot, mechanical join artifacts, publication watcher, provenance and annotation namespace. The shared watcher now has a narrow `activeMarket` seam for market identity, source host and dataset IDs, while the Python ingestion pipeline remains honestly Chicago-specific until a second adapter is needed. Verification after the change: 44/44 tests, `tsc --noEmit`, `pipeline/check.py`, desktop/mobile rendering, and no horizontal overflow (`README.md`, `docs/index.html`, `docs/app.js`, `docs/portal.js`, `test/watch.test.ts`).

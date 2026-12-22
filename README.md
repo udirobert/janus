@@ -17,7 +17,7 @@ The headline findings, computed mechanically from the city's own fields:
 
 ### First market, not the whole product
 
-Chicago is currently the only ledger, and Janus does **not** claim multi-city support yet. The expansion seam is deliberate: a new market needs its own source adapter, frozen snapshot, mechanical join artifacts, publication watcher, provenance artifact and annotation namespace. The shared watcher isolates active-market identity and source endpoints in `docs/portal.js`; the Python ingestion pipeline remains Chicago-specific until a second adapter is actually needed. That is the boundary: extensible architecture, no fake coverage claims.
+Chicago is currently the only ledger, and Janus does **not** claim multi-city support yet. A market becomes a candidate only when it publishes enough of the evidence chain: an independently inspectable contract register and payment record, a stable join key, bulk/reproducible snapshots under open-data terms, and row- or dataset-level change signals sufficient for publication watching. Launching one then requires its own source adapter, frozen snapshot, mechanical join artifacts, publication watcher, provenance artifact and annotation namespace. The shared watcher isolates active-market identity and source endpoints in `docs/portal.js`; the Python ingestion pipeline remains Chicago-specific until a second adapter is actually needed. That is the boundary: extensible architecture, no fake coverage claims.
 
 ## Live explorer
 
