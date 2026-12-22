@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** deepseek-v4p1-flash-1214-ultrafast (offline advisory generation via Fireworks Nexus)
 - **Started:** 2026-12-16T00:43:58Z
-- **Last updated:** 2026-12-22T17:14:32Z
+- **Last updated:** 2026-12-22T17:18:38Z
 
 ## Partner evidence
 
@@ -81,3 +81,6 @@ Selected San Francisco as the first evidence-qualified second-market candidate a
 Made the second-market evidence user-visible without inflating coverage. A new Markets view separates Chicago's live ledger from San Francisco's validated FY2027 adapter slice and renders the checked artifact directly: payment-path partition, exact rows/dollars, 99.7008% row-weighted and 99.8981% dollar-weighted register match rates, 50,762 contract constituent rows / 33,494 distinct keys, 9/9 passing invariants, canonical multiset digests, full-replacement timestamp evidence, source aggregate links, largest direct-payment vendors/departments, unmatched keys and caveats. The judge path now includes expansion evidence, the method page links the market surface, and horizontal evidence tables are keyboard-scrollable; an axe pass reports zero violations on the view after a small global muted-text contrast correction. Verified locally at desktop and 390px mobile widths with no page overflow, no console errors, working #markets deep links, 44/44 tests, `tsc --noEmit`, and `pipeline/check.py` (`docs/index.html`, `docs/app.js`, `docs/styles.css`).
 
 After production publication, the watcher was already showing a second Chicago batch: 254 gross rows / $40,440,197.10, net +202 rows / +$28,166,892.12, with the accounting bridge mechanically implying 52 removed rows / $12,273,304.98. README now records that repeat-watch evidence and clearly says no replacement-candidate artifact has been generated for the second batch. The production screenshot evidence asset was refreshed to the new first viewport carrying Markets navigation and expansion evidence (`README.md`, `BUILD_BREAK.md`, `docs/images/janus-week2-live-proof.png`).
+
+### 2026-12-22 - final Week 2 market-evidence edit
+Committed and pushed the documentation/evidence update as `1a6a0c4`, then made the final approved Build Break edit through the logged-in ego browser. The 271-character gallery summary now reads: "Janus faces public payments with contracts. Chicago is live: 498,131 payments/$122.4B; 41–46% of dollars since 2022 lack contract numbers. Its watchdog explains republication. SF's FY2027 adapter evidence is public: 248,223 lines/$8.5B, 99.9% keyed-dollar register match." The uploaded screenshot URL hash is byte-identical to `docs/images/janus-week2-live-proof.png` (`eae45144ab494276f525b79201bda4ad489a83cc3bcc4f0c43ed341924b3c5e0`), the form again reports `in the gallery`, and the public Week 2 gallery renders Janus with that exact copy, image, live URL, repo and only Convex/Sentry checked. The ego-browser task was finished with no pages kept; the four temporary agent-browser verification sessions were closed, and no local preview server was left listening.
