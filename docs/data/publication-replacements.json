@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-12-22T02:05:36Z",
+  "method": "Compare the live row's voucher, amount, check date, department, contract and vendor with the frozen payments.csv snapshot. A candidate requires exactly one matching voucher row and exactly one exact visible-field tuple in the snapshot, plus exactly one matching voucher row live at generation time. Socrata exposes no deletion log, so this is a replacement candidate, not a proven pairing.",
+  "rows": {
+    "row-epid_vuif_yqv4": {
+      "amount": 31047.6,
+      "checkDate": "12/17/2026",
+      "contractNumber": "41299",
+      "createdAt": "2026-12-21T09:31:36.595Z",
+      "department": "DEPARTMENT OF WATER MANAGEMENT",
+      "liveVoucherRows": 1,
+      "replacementCandidate": true,
+      "rowId": "row-epid_vuif_yqv4",
+      "snapshotExactTupleRows": 1,
+      "snapshotLine": 496238,
+      "snapshotVoucherRows": 1,
+      "updatedAt": "2026-12-21T09:31:36.595Z",
+      "vendor": "IDEXX DISTRIBUTION, INC",
+      "voucherNumber": "PVCI26CI304509"
+    }
+  }
+}

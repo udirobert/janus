@@ -8,7 +8,12 @@ import {
 } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { ledgerSnapshot, readPaymentPublication, readPortal } from "../docs/portal.js";
+import {
+  ledgerSnapshot,
+  readNonDvPublicationEvidence,
+  readPaymentPublication,
+  readPortal,
+} from "../docs/portal.js";
 import { reportEvent } from "./sentry.js";
 
 const COOLDOWN_MS = 5 * 60 * 1000;
@@ -42,6 +47,9 @@ const publicationReading = v.object({
   newDollars: v.number(),
   dvRows: v.number(),
   dvDollars: v.number(),
+  nonDvRows: v.optional(v.number()),
+  nonDvDollars: v.optional(v.number()),
+  nonDvSampleRows: v.optional(v.array(publicationSampleRow)),
   portalRowsBefore: v.number(),
   portalRowsAfter: v.number(),
   portalDollarsBefore: v.number(),
@@ -54,9 +62,39 @@ const publicationView = v.object({
   observedAt: v.number(),
   ...publicationReading.fields,
 });
+const publicationEvidence = v.object({
+  nonDvRows: v.number(),
+  nonDvDollars: v.number(),
+  nonDvSampleRows: v.array(publicationSampleRow),
+});
 
 type Reading = { rows: number; updatedAt: number };
 type Pair = { contracts: Reading; payments: Reading };
+type PublicationSampleRow = {
+  rowId: string;
+  createdAt: number;
+  updatedAt: number;
+  amount?: number;
+  voucherNumber?: string;
+  checkDate?: string;
+  department?: string;
+  contractNumber?: string;
+  vendor?: string;
+};
+type PublicationEvidence = {
+  nonDvRows: number;
+  nonDvDollars: number;
+  nonDvSampleRows: PublicationSampleRow[];
+};
+type WatchFailureKind = "metadata-read" | "diff-read" | "diff-inconsistent" | "diff-invariant" | "unknown";
+
+function publicationFailureKind(error: unknown): WatchFailureKind {
+  const message = error instanceof Error ? error.message : "";
+  if (message === "Portal changed during publication read") return "diff-inconsistent";
+  if (message.startsWith("Invalid publication")) return "diff-invariant";
+  return "diff-read";
+}
+
 type PublicationReading = {
   dataset: "payments";
   sinceUpdatedAt: number;
@@ -68,21 +106,14 @@ type PublicationReading = {
   newDollars: number;
   dvRows: number;
   dvDollars: number;
+  nonDvRows?: number;
+  nonDvDollars?: number;
+  nonDvSampleRows?: PublicationSampleRow[];
   portalRowsBefore: number;
   portalRowsAfter: number;
   portalDollarsBefore: number;
   portalDollarsAfter: number;
-  sampleRows: Array<{
-    rowId: string;
-    createdAt: number;
-    updatedAt: number;
-    amount?: number;
-    voucherNumber?: string;
-    checkDate?: string;
-    department?: string;
-    contractNumber?: string;
-    vendor?: string;
-  }>;
+  sampleRows: PublicationSampleRow[];
   rowIds: string[];
   rowIdsTruncated: boolean;
 };
@@ -242,6 +273,78 @@ export const tick = internalMutation({
 });
 
 /**
+ * Internal evidence migration helper: fetch one stored batch by its republication
+ * watermark. Batches are append-only evidence, so enrichment patches only the
+ * derived non-DV fields rather than rewriting the observed totals.
+ */
+export const publicationBatchAt = internalQuery({
+  args: { untilUpdatedAt: v.number() },
+  returns: v.union(publicationView, v.null()),
+  handler: async (ctx, { untilUpdatedAt }) => {
+    const batch = await ctx.db
+      .query("publicationBatches")
+      .withIndex("by_dataset_until", (q) =>
+        q.eq("dataset", "payments").eq("untilUpdatedAt", untilUpdatedAt),
+      )
+      .unique();
+    if (!batch) return null;
+    const { _id, _creationTime, ...view } = batch;
+    return view;
+  },
+});
+
+export const patchPublicationEvidence = internalMutation({
+  args: { untilUpdatedAt: v.number(), evidence: publicationEvidence },
+  returns: v.boolean(),
+  handler: async (ctx, { untilUpdatedAt, evidence }) => {
+    const batch = await ctx.db
+      .query("publicationBatches")
+      .withIndex("by_dataset_until", (q) =>
+        q.eq("dataset", "payments").eq("untilUpdatedAt", untilUpdatedAt),
+      )
+      .unique();
+    if (!batch) return false;
+    await ctx.db.patch("publicationBatches", batch._id, evidence);
+    return true;
+  },
+});
+
+/**
+ * Internal one-shot enrichment action. The first production batch was written
+ * before non-DV evidence fields existed; this bounded reread uses the batch's
+ * own maximum row timestamp as the upper bound, so later republications cannot
+ * contaminate the historical evidence window.
+ */
+export const enrichPublicationBatch = internalAction({
+  args: { untilUpdatedAt: v.number() },
+  returns: v.union(
+    v.literal("missing"),
+    v.literal("current"),
+    v.literal("enriched"),
+  ),
+  handler: async (ctx, { untilUpdatedAt }): Promise<"missing" | "current" | "enriched"> => {
+    const batch = await ctx.runQuery(internal.watch.publicationBatchAt, { untilUpdatedAt });
+    if (!batch) return "missing" as const;
+    if (
+      batch.nonDvRows !== undefined &&
+      batch.nonDvDollars !== undefined &&
+      batch.nonDvSampleRows !== undefined
+    ) {
+      return "current" as const;
+    }
+    const evidence = (await readNonDvPublicationEvidence({
+      sinceUpdatedAt: batch.sinceUpdatedAt,
+      untilRowUpdatedAt: batch.maxRowUpdatedAt,
+    })) as PublicationEvidence;
+    const patched: boolean = await ctx.runMutation(internal.watch.patchPublicationEvidence, {
+      untilUpdatedAt,
+      evidence,
+    });
+    return patched ? ("enriched" as const) : ("missing" as const);
+  },
+});
+
+/**
  * Internal: perform the actual portal read off the mutation transaction.
  * When the payments dataset has moved past the compact-diff watermark, read
  * that diff too; a diff failure fails the check without advancing the watermark,
@@ -255,10 +358,12 @@ export const poll = internalAction({
   handler: async (ctx, { startedAt }) => {
     let result: Pair | null = null;
     let publication: PublicationReading | null = null;
+    let failureKind: WatchFailureKind = "unknown";
     try {
       result = await readPortal();
     } catch {
       result = null;
+      failureKind = "metadata-read";
     }
     if (result) {
       const cursor = await ctx.runQuery(internal.watch.publicationCursor, {});
@@ -271,10 +376,11 @@ export const poll = internalAction({
             portalRowsAfter: result.payments.rows,
             portalDollarsBefore: cursor.dollarsBefore,
           })) as PublicationReading;
-        } catch {
+        } catch (error) {
           // A half-observed republication is worse than no observation: fail
           // the check so the next cron/user check retries the same watermark.
           result = null;
+          failureKind = publicationFailureKind(error);
         }
       }
     }
@@ -285,8 +391,9 @@ export const poll = internalAction({
     });
     // Best-effort and isolated from status: one event on failure, one when a
     // later check recovers. Quiet runs send nothing.
-    if (outcome === "failed") await reportEvent("Chicago source check failed");
-    else if (outcome === "recovered") {
+    if (outcome === "failed") {
+      await reportEvent("Chicago source check failed", "error", { failureKind });
+    } else if (outcome === "recovered") {
       await reportEvent("Chicago source check recovered", "info");
     }
     return null;

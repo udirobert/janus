@@ -7,11 +7,19 @@
  * Convex is configured, the shared feed connects — it only reads the shared
  * status; it still never probes the city on its own).
  */
-import { datasets, readPortal } from "./portal.js";
+import {
+  NON_DV_CONTRACT_WHERE,
+  PUBLICATION_ROW_SELECT,
+  datasets,
+  paymentSourceUrl,
+  paymentUpdatedWhere,
+  readPortal,
+} from "./portal.js";
 
 const CONVEX_BUNDLE = "https://cdn.jsdelivr.net/npm/convex@1.52.0/dist/browser.bundle.js";
 const CONVEX_BUNDLE_INTEGRITY = "sha384-iByzafxfKX+f354s/rkxnJ6jufud6PmlO/0W0S66fQGke5NqUTgWo5aKokJGoQmr";
 const CONNECT_TIMEOUT_MS = 10_000;
+let publicationReplacementEvidence = {};
 
 /**
  * Compare one live reading with the built snapshot for a single source.
@@ -49,10 +57,11 @@ const fmtTime = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: "med
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const roundMoney = (n) => Math.round(n * 100) / 100;
 const fmtMoneyCompact = (n) => {
+  const trim = (x) => x.replace(/\.0+$/, "").replace(/(\.\d*?)0+$/, "$1");
   const abs = Math.abs(n);
-  if (abs >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
-  if (abs >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
-  if (abs >= 1e3) return `$${(n / 1e3).toFixed(1)}K`;
+  if (abs >= 1e9) return `$${trim((n / 1e9).toFixed(2))}B`;
+  if (abs >= 1e6) return `$${trim((n / 1e6).toFixed(2))}M`;
+  if (abs >= 1e3) return `$${trim((n / 1e3).toFixed(1))}K`;
   return `$${n.toFixed(2)}`;
 };
 const fmtMoneyExact = (n) => {
@@ -61,34 +70,120 @@ const fmtMoneyExact = (n) => {
 };
 const fmtSignedInt = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString()}`;
 const fmtSignedMoney = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmtSignedMoneyCompact = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmtMoneyCompact(Math.abs(n))}`;
+const rowWord = (n) => `row${Math.abs(n) === 1 ? "" : "s"}`;
+const fmtSignedRows = (n) => `${fmtSignedInt(n)} ${rowWord(n)}`;
+
+function sourceRowUrl(rowId) {
+  return paymentSourceUrl({
+    $select: PUBLICATION_ROW_SELECT,
+    $where: `:id='${String(rowId).replace(/'/g, "''")}'`,
+    $limit: "1",
+  });
+}
+
+function publicationRowsUrl(b, extraWhere = "") {
+  const windowWhere = paymentUpdatedWhere(b.sinceUpdatedAt, b.maxRowUpdatedAt);
+  return paymentSourceUrl({
+    $select: PUBLICATION_ROW_SELECT,
+    $where: extraWhere ? `${windowWhere} AND ${extraWhere}` : windowWhere,
+    $order: ":updated_at ASC",
+    $limit: "5000",
+  });
+}
+
+function publicationRowsTable(rows) {
+  const body = rows.map((r) => `<tr>
+    <td>${esc(r.vendor || "—")}</td>
+    <td class="num">${r.amount == null ? "—" : esc(fmtMoneyExact(r.amount))}</td>
+    <td>${r.contractNumber === "DV" ? "<strong>DV</strong>" : esc(r.contractNumber || "—")}</td>
+    <td>${esc(r.checkDate || "—")}</td>
+    <td>${esc(r.department || "—")}</td>
+    <td><a href="${esc(sourceRowUrl(r.rowId))}" target="_blank" rel="noopener"><code>${esc(r.rowId)}</code></a></td>
+  </tr>`).join("");
+  return `<div class="pubtable-wrap"><table class="mini pubtable"><thead><tr><th>Vendor</th><th class="num">Amount</th><th>Contract</th><th>Date</th><th>Department</th><th>Source row</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function renderNonDvCase(row) {
+  if (!row) return "";
+  const pieces = [
+    row.amount == null ? null : fmtMoneyExact(row.amount),
+    row.vendor || null,
+  ].filter(Boolean).join(" to ");
+  const refs = [
+    row.voucherNumber ? `voucher <code>${esc(row.voucherNumber)}</code>` : null,
+    row.contractNumber ? `contract <code>${esc(row.contractNumber)}</code>` : null,
+    row.department ? esc(row.department) : null,
+  ].filter(Boolean).join(" · ");
+  const evidence = publicationReplacementEvidence[row.rowId];
+  const replacement = evidence?.replacementCandidate
+    ? ` <span class="replacement-note">Frozen snapshot check: this voucher appears exactly once, with an exact visible-field match${evidence.snapshotLine ? ` at snapshot line ${evidence.snapshotLine.toLocaleString()}` : ""}; exactly one matching voucher row was live when checked. This is a <strong>replacement candidate</strong>, not a proven deletion pairing. <a href="data/publication-replacements.json" target="_blank" rel="noopener">Method artifact</a>.</span>`
+    : "";
+  return `<p class="pubbatch-case"><strong>Visible non-DV row:</strong> ${esc(pieces || "one row")}${refs ? ` — ${refs}` : ""}. <a href="${esc(sourceRowUrl(row.rowId))}" target="_blank" rel="noopener">Inspect the source row</a>. Classification is mechanical; no intent is inferred.${replacement}</p>`;
+}
+
+function updateJudgeLiveProof(publications) {
+  const el = document.getElementById("judge-live-proof");
+  if (!el || !publications?.length) return;
+  const b = publications[0];
+  const netRows = b.portalRowsAfter - b.portalRowsBefore;
+  const netDollars = roundMoney(b.portalDollarsAfter - b.portalDollarsBefore);
+  const dvShare = b.rows > 0 ? (100 * b.dvRows / b.rows).toFixed(1) : "0.0";
+  const hasReplacementCandidate = (b.nonDvSampleRows || []).some((row) =>
+    publicationReplacementEvidence[row.rowId]?.replacementCandidate,
+  );
+  const replacementNote = hasReplacementCandidate ? " One same-voucher replacement candidate." : "";
+  el.innerHTML = `Latest: <strong>${fmtSignedRows(netRows)}/${esc(fmtSignedMoneyCompact(netDollars))}</strong> net; <strong>${b.rows.toLocaleString()} ${rowWord(b.rows)}/${esc(fmtMoneyCompact(b.dollars))}</strong> gross, ${dvShare}% <code>DV</code>.${replacementNote} <button type="button" class="linklike" data-scroll-target="publication-diff">Open the live delta</button>.`;
+}
+
+function renderAccountingBridge(b, netRows, netDollars, revisedRows, gapRows, gapDollars) {
+  let implication;
+  if (gapRows > 0 && revisedRows === 0) {
+    implication = `Because this batch contains no revised rows, the arithmetic implies ${gapRows === 1 ? "exactly one removed row" : `${gapRows.toLocaleString()} removed rows`} with a signed amount of ${esc(fmtSignedMoney(gapDollars))}${gapRows === 1 ? "" : " in total"}.`;
+  } else if (gapRows > 0) {
+    implication = "Revised rows may also have changed amounts, so removal dollars cannot be separated mechanically in this batch.";
+  } else {
+    implication = "The residual does not decompose into a nonnegative removal count; treat it as an inconsistent portal window rather than a named removal.";
+  }
+  return `<p class="pubbatch-trace"><strong>Accounting bridge:</strong> gross new activity <strong>${fmtSignedRows(b.newRows)} / ${esc(fmtSignedMoney(b.newDollars))}</strong>; net movement <strong>${fmtSignedRows(netRows)} / ${esc(fmtSignedMoney(netDollars))}</strong>; unexposed replacement/removal effect <strong>${fmtSignedRows(gapRows)} / ${esc(fmtSignedMoney(gapDollars))}</strong>. ${implication} The portal does not expose a deletion event or the old row ID; arithmetic alone does not pair it with any new row.</p>`;
+}
 
 function renderPublicationBatch(b) {
   const netRows = b.portalRowsAfter - b.portalRowsBefore;
   const netDollars = roundMoney(b.portalDollarsAfter - b.portalDollarsBefore);
   const revisedRows = Math.max(0, b.rows - b.newRows);
   const dvShare = b.rows > 0 ? (100 * b.dvRows / b.rows).toFixed(1) : "0.0";
+  const nonDvRows = b.nonDvRows ?? Math.max(0, b.rows - b.dvRows);
+  const nonDvDollars = b.nonDvDollars ?? roundMoney(b.dollars - b.dvDollars);
   const mismatch = netRows !== b.newRows || Math.abs(netDollars - b.newDollars) > 0.005;
-  const samples = b.sampleRows.map((r) => `<tr>
-    <td>${esc(r.vendor || "—")}</td>
-    <td class="num">${r.amount == null ? "—" : esc(fmtMoneyExact(r.amount))}</td>
-    <td>${r.contractNumber === "DV" ? "<strong>DV</strong>" : esc(r.contractNumber || "—")}</td>
-    <td>${esc(r.checkDate || "—")}</td>
-    <td>${esc(r.department || "—")}</td>
-    <td><code>${esc(r.rowId)}</code></td>
-  </tr>`).join("");
+  const gapRows = b.newRows - netRows;
+  const gapDollars = roundMoney(b.newDollars - netDollars);
+  const nonDvSamples = Array.isArray(b.nonDvSampleRows) ? b.nonDvSampleRows : [];
+  const samples = Array.isArray(b.sampleRows) ? b.sampleRows : [];
+  const allRowsLink = b.rows > 0
+    ? `<a href="${esc(publicationRowsUrl(b))}" target="_blank" rel="noopener">Query the created/revised rows at the source</a>`
+    : "";
+  const nonDvLink = b.rows > 0 && nonDvRows > 0
+    ? `<a href="${esc(publicationRowsUrl(b, NON_DV_CONTRACT_WHERE))}" target="_blank" rel="noopener">Query the ${nonDvRows.toLocaleString()} non-DV row${nonDvRows === 1 ? "" : "s"} at the source</a>`
+    : "";
+  const provenanceLinks = [allRowsLink, nonDvLink].filter(Boolean).join(" · ");
   return `<article class="pubbatch">
     <header>
       <strong>${b.rows.toLocaleString()} payment row${b.rows === 1 ? "" : "s"} created or revised</strong>
       <span>portal update ${esc(fmtTime(b.untilUpdatedAt))} · observed ${esc(fmtTime(b.observedAt))}</span>
     </header>
-    <p class="pubbatch-main">${esc(fmtMoneyCompact(b.dollars))} across the created/revised rows; ${b.dvRows.toLocaleString()} (${dvShare}%) are marked <code>DV</code>, totaling ${esc(fmtMoneyCompact(b.dvDollars))}.</p>
-    <p class="pubbatch-net">Net ledger movement: <strong>${fmtSignedInt(netRows)} rows</strong> and <strong>${esc(fmtSignedMoney(netDollars))}</strong>. ${b.newRows.toLocaleString()} rows are new; ${revisedRows.toLocaleString()} are revisions to existing rows.</p>
-    ${mismatch ? `<p class="pubbatch-trace">Gross publication activity and net movement differ. The portal does not expose deleted or replaced rows individually, so that gap is itself the visible trace — not an inference about intent.</p>` : ""}
+    <p class="pubbatch-main">${esc(fmtMoneyCompact(b.dollars))} across the created/revised rows; ${b.dvRows.toLocaleString()} (${dvShare}%) are marked <code>DV</code>, totaling ${esc(fmtMoneyCompact(b.dvDollars))}. ${nonDvRows.toLocaleString()} non-DV ${rowWord(nonDvRows)} ${nonDvRows === 1 ? "totals" : "total"} ${esc(fmtMoneyCompact(nonDvDollars))}.</p>
+    <p class="pubbatch-net">Net ledger movement: <strong>${fmtSignedRows(netRows)}</strong> and <strong>${esc(fmtSignedMoney(netDollars))}</strong>. ${b.newRows.toLocaleString()} rows are new; ${revisedRows.toLocaleString()} are revisions to existing rows.</p>
+    ${mismatch ? renderAccountingBridge(b, netRows, netDollars, revisedRows, gapRows, gapDollars) : ""}
+    ${renderNonDvCase(nonDvSamples[0])}
+    ${provenanceLinks ? `<p class="pubbatch-links">${provenanceLinks}</p>` : ""}
     <details class="pubbatch-details">
-      <summary>Sample rows and source-row provenance</summary>
-      ${samples ? `<div class="pubtable-wrap"><table class="mini pubtable"><thead><tr><th>Vendor</th><th class="num">Amount</th><th>Contract</th><th>Date</th><th>Department</th><th>Source row</th></tr></thead><tbody>${samples}</tbody></table></div>` : `<p class="explain">No row samples were visible in this interval.</p>`}
-      <p class="srcnote">${b.rowIds.length.toLocaleString()} source row ID${b.rowIds.length === 1 ? "" : "s"} recorded${b.rowIdsTruncated ? " (truncated for a large batch)" : ""}. Watermark: rows whose <code>:updated_at</code> is after ${esc(fmtTime(b.sinceUpdatedAt))}.</p>
-      ${b.rowIds.length ? `<p class="rowids">${b.rowIds.map((id) => `<code>${esc(id)}</code>`).join(" ")}</p>` : ""}
+      <summary>Evidence samples and source-row provenance</summary>
+      ${nonDvSamples.length ? `<h4>Non-DV evidence rows</h4>${publicationRowsTable(nonDvSamples)}` : nonDvRows > 0 ? `<p class="explain">This batch predates stored non-DV samples; use the source query above for row-level evidence.</p>` : ""}
+      <h4>Chronological sample rows</h4>
+      ${samples.length ? publicationRowsTable(samples) : `<p class="explain">No row samples were visible in this interval.</p>`}
+      <p class="srcnote">${b.rowIds.length.toLocaleString()} source row ID${b.rowIds.length === 1 ? "" : "s"} recorded${b.rowIdsTruncated ? " (truncated for a large batch)" : ""}. Watermark: rows whose <code>:updated_at</code> is after ${esc(fmtTime(b.sinceUpdatedAt))}${b.maxRowUpdatedAt ? ` and no later than ${esc(fmtTime(b.maxRowUpdatedAt))}` : ""}.</p>
+      ${b.rowIds.length ? `<p class="rowids">${b.rowIds.map((id) => `<a href="${esc(sourceRowUrl(id))}" target="_blank" rel="noopener"><code>${esc(id)}</code></a>`).join(" ")}</p>` : ""}
     </details>
   </article>`;
 }
@@ -123,7 +218,19 @@ async function initWatch() {
 
   let meta = null;
   try {
-    meta = (await (await fetch("data/stats.json")).json()).meta;
+    const [statsResponse, replacementsResponse] = await Promise.all([
+      fetch("data/stats.json"),
+      fetch("data/publication-replacements.json"),
+    ]);
+    if (!statsResponse.ok) throw new Error("stats unavailable");
+    meta = (await statsResponse.json()).meta;
+    if (replacementsResponse.ok) {
+      try {
+        publicationReplacementEvidence = (await replacementsResponse.json()).rows || {};
+      } catch {
+        publicationReplacementEvidence = {};
+      }
+    }
   } catch {
     say("Could not load the snapshot metadata — checks are unavailable on this build.");
     return; // button stays disabled; nothing else to wire
@@ -196,6 +303,7 @@ async function initWatch() {
     if (!client) return; // late callback after disconnect — ignore
     const { check, history, publications } = status || { check: null, history: [], publications: [] };
     renderPublications(publications || []);
+    updateJudgeLiveProof(publications || []);
     if (check?.state === "checking") {
       sharedState.textContent = `A shared check is running (started ${fmtTime(check.startedAt)}).`;
     } else if (check?.state === "failed") {

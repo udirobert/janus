@@ -57,7 +57,7 @@
         <article>
           <span class="pathnum">2</span>
           <h3>Live proof</h3>
-          <p>See what the city republished after the frozen snapshot. <button type="button" class="linklike" data-scroll-target="publication-diff">Open the live delta</button>.</p>
+          <p id="judge-live-proof">See what the city republished after the frozen snapshot. <button type="button" class="linklike" data-scroll-target="publication-diff">Open the live delta</button>.</p>
         </article>
         <article>
           <span class="pathnum">3</span>
@@ -78,7 +78,15 @@
         <button id="watch-check" type="button">Check now</button>
       </div>
       <p class="explain">Compare Chicago's row counts and update times with the published snapshot. Matching counts can hide edits. Checking never changes the ledger.</p>
-      <div class="watch-grid">
+      <div id="publication-diff" class="pubdiff hidden" aria-labelledby="pubdiff-title">
+        <div class="pubdiff-head">
+          <h3 id="pubdiff-title">Live portal delta</h3>
+          <span class="pubdiff-live">reactive watch</span>
+        </div>
+        <p class="explain">When Chicago republishes the payments dataset, Janus summarizes the rows created or revised since the previous watermark. This is live portal state — the frozen ledger below remains the reproducible snapshot.</p>
+        <div id="pubdiff-list" aria-live="polite"></div>
+      </div>
+      <div class="watch-grid" aria-label="Source endpoint readings">
         <div class="watch-src" id="watch-src-contracts">
           <h3><a href="https://data.cityofchicago.org/d/rsxa-ify5" target="_blank" rel="noopener">Contracts register <code>rsxa-ify5</code></a></h3>
           <p class="watch-baseline">—</p>
@@ -99,14 +107,6 @@
           <summary>Recorded changes (latest first)</summary>
           <ol id="watch-history-list" reversed></ol>
         </details>
-      </div>
-      <div id="publication-diff" class="pubdiff hidden" aria-labelledby="pubdiff-title">
-        <div class="pubdiff-head">
-          <h3 id="pubdiff-title">Live portal delta</h3>
-          <span class="pubdiff-live">reactive watch</span>
-        </div>
-        <p class="explain">When Chicago republishes the payments dataset, Janus summarizes the rows created or revised since the previous watermark. This is live portal state — the frozen ledger below remains the reproducible snapshot.</p>
-        <div id="pubdiff-list" aria-live="polite"></div>
       </div>
     </section>
 

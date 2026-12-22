@@ -2,6 +2,17 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 const sourceReading = v.object({ rows: v.number(), updatedAt: v.number() });
+const publicationSampleRow = v.object({
+  rowId: v.string(),
+  createdAt: v.number(),
+  updatedAt: v.number(),
+  amount: v.optional(v.number()),
+  voucherNumber: v.optional(v.string()),
+  checkDate: v.optional(v.string()),
+  department: v.optional(v.string()),
+  contractNumber: v.optional(v.string()),
+  vendor: v.optional(v.string()),
+});
 
 export default defineSchema({
   // Singleton keyed 'portal': the one in-flight / last-requested portal check.
@@ -37,21 +48,16 @@ export default defineSchema({
     newDollars: v.number(),
     dvRows: v.number(),
     dvDollars: v.number(),
+    // Optional for batches written before non-DV evidence enrichment; new
+    // ingestion and the one-shot backfill populate all three together.
+    nonDvRows: v.optional(v.number()),
+    nonDvDollars: v.optional(v.number()),
+    nonDvSampleRows: v.optional(v.array(publicationSampleRow)),
     portalRowsBefore: v.number(),
     portalRowsAfter: v.number(),
     portalDollarsBefore: v.number(),
     portalDollarsAfter: v.number(),
-    sampleRows: v.array(v.object({
-      rowId: v.string(),
-      createdAt: v.number(),
-      updatedAt: v.number(),
-      amount: v.optional(v.number()),
-      voucherNumber: v.optional(v.string()),
-      checkDate: v.optional(v.string()),
-      department: v.optional(v.string()),
-      contractNumber: v.optional(v.string()),
-      vendor: v.optional(v.string()),
-    })),
+    sampleRows: v.array(publicationSampleRow),
     rowIds: v.array(v.string()),
     rowIdsTruncated: v.boolean(),
   }).index("by_dataset_until", ["dataset", "untilUpdatedAt"]),

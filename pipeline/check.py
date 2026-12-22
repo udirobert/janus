@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Zero-dependency verification of the published Janus data artifacts."""
 
+import csv
 import json
 import sys
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "docs" / "data"
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "docs" / "data"
+SNAPSHOT_PAYMENTS = ROOT / "data" / "raw" / "payments.csv"
 FILES = ["stats", "vendors", "departments", "uncontracted"]
 CENT = Decimal("0.01")
 
@@ -119,6 +122,69 @@ def main():
         f"count_share calc={calc_count_share} vs published={pub_count_share}; "
         f"dollar_share calc={calc_dollar_share} vs published={pub_dollar_share}",
     )
+
+    # (7) replacement-candidate evidence matches the frozen payment snapshot.
+    # The live-voucher count is a time-stamped claim in the artifact; offline
+    # verification checks the snapshot counts, exact visible tuple, line number,
+    # and internal candidate logic without querying the city again.
+    replacement_path = DATA_DIR / "publication-replacements.json"
+    try:
+        with replacement_path.open(encoding="utf-8") as fh:
+            replacement_artifact = json.load(fh)
+        rows = replacement_artifact.get("rows", {})
+        failures = []
+        if rows:
+            vouchers = {row.get("voucherNumber", "") for row in rows.values()}
+            counts = {v: {"voucher": 0, "exact": 0, "line": None} for v in vouchers}
+            with SNAPSHOT_PAYMENTS.open(newline="", encoding="utf-8") as fh:
+                for line_no, row in enumerate(csv.DictReader(fh), start=2):
+                    voucher = row["voucher_number"]
+                    if voucher not in counts:
+                        continue
+                    counts[voucher]["voucher"] += 1
+                    for candidate in rows.values():
+                        if candidate.get("voucherNumber") != voucher:
+                            continue
+                        exact = (
+                            dec(row["amount"]) == dec(candidate.get("amount", "0"))
+                            and row["check_date"] == candidate.get("checkDate", "")
+                            and row["department_name"] == candidate.get("department", "")
+                            and row["contract_number"] == candidate.get("contractNumber", "")
+                            and row["vendor_name"] == candidate.get("vendor", "")
+                        )
+                        if exact:
+                            counts[voucher]["exact"] += 1
+                            if counts[voucher]["line"] is None:
+                                counts[voucher]["line"] = line_no
+            for row_id, candidate in rows.items():
+                voucher = candidate.get("voucherNumber", "")
+                actual = counts[voucher]
+                expected_candidate = (
+                    actual["voucher"] == 1
+                    and actual["exact"] == 1
+                    and candidate.get("liveVoucherRows") == 1
+                )
+                if (
+                    candidate.get("snapshotVoucherRows") != actual["voucher"]
+                    or candidate.get("snapshotExactTupleRows") != actual["exact"]
+                    or candidate.get("snapshotLine") != actual["line"]
+                    or candidate.get("replacementCandidate") is not expected_candidate
+                ):
+                    failures.append(
+                        f"{row_id}: artifact "
+                        f"{candidate.get('snapshotVoucherRows')}/{candidate.get('snapshotExactTupleRows')}/"
+                        f"{candidate.get('snapshotLine')}/{candidate.get('replacementCandidate')} vs snapshot "
+                        f"{actual['voucher']}/{actual['exact']}/{actual['line']}/{expected_candidate}"
+                    )
+        check(
+            "replacement evidence",
+            not failures,
+            f"{len(rows)} replacement-evidence row(s) match frozen snapshot"
+            if not failures
+            else "; ".join(failures[:3]),
+        )
+    except Exception as exc:  # noqa: BLE001
+        check("replacement evidence", False, f"{replacement_path.name}: {exc}")
 
     return 0 if all(results) else 1
 

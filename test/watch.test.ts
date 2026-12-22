@@ -20,6 +20,9 @@ type PublicationMock = {
   createdDollars?: string | null;
   dvRows?: string | null;
   dvDollars?: string | null;
+  nonDvRows?: string | null;
+  nonDvDollars?: string | null;
+  nonDvSampleRows?: any[];
   portalRows?: string | null;
   portalDollars?: string | null;
   maxUpdatedAt?: string | null;
@@ -59,11 +62,26 @@ function mockPortal(opts: {
       const u = new URL(url);
       const select = u.searchParams.get("$select") ?? "";
       const where = u.searchParams.get("$where") ?? "";
-      const dollars = (key: Exclude<keyof PublicationMock, "fail" | "rows">, fallback: string | null) => {
+      const dollars = (key: Exclude<keyof PublicationMock, "fail" | "rows" | "nonDvSampleRows">, fallback: string | null) => {
         const value = pub[key];
         return value !== undefined ? value : fallback;
       };
       if (select.includes(":id")) {
+        if (where.includes("contract_number != 'DV'")) {
+          return ok(pub.nonDvSampleRows ?? [
+            {
+              ":id": "row-two",
+              ":created_at": "2026-12-21T09:31:36.595Z",
+              ":updated_at": "2026-12-21T09:31:36.595Z",
+              voucher_number: "PV2",
+              amount: "31047.6",
+              check_date: "12/15/2026",
+              contract_number: "12345",
+              department_name: "FINANCE",
+              vendor_name: "EXAMPLE CONTRACTOR",
+            },
+          ]);
+        }
         return ok(pub.rows ?? [
           {
             ":id": "row-one",
@@ -87,6 +105,9 @@ function mockPortal(opts: {
             vendor_name: "EXAMPLE CONTRACTOR",
           },
         ]);
+      }
+      if (where.includes("contract_number != 'DV'")) {
+        return ok([{ rows: dollars("nonDvRows", "1"), dollars: dollars("nonDvDollars", "31047.6") }]);
       }
       if (where.includes("contract_number='DV'")) {
         return ok([{ rows: dollars("dvRows", "237"), dollars: dollars("dvDollars", "42964352.09") }]);
@@ -262,6 +283,8 @@ describe("convex watcher", () => {
       newDollars: 42995399.69,
       dvRows: 237,
       dvDollars: 42964352.09,
+      nonDvRows: 1,
+      nonDvDollars: 31047.6,
       portalRowsBefore: 498131,
       portalRowsAfter: 498368,
       portalDollarsBefore: 122416256521.6,
@@ -272,6 +295,13 @@ describe("convex watcher", () => {
     });
     expect(batch.sampleRows).toHaveLength(2);
     expect(batch.sampleRows[0]).toMatchObject({ rowId: "row-one", amount: 3900, contractNumber: "DV" });
+    expect(batch.nonDvSampleRows).toHaveLength(1);
+    expect(batch.nonDvSampleRows?.[0]).toMatchObject({
+      rowId: "row-two",
+      amount: 31047.6,
+      contractNumber: "12345",
+      vendor: "EXAMPLE CONTRACTOR",
+    });
     expect(batch.rowIds).toEqual(["row-one", "row-two"]);
 
     // An unchanged later check must not re-ingest the same batch: the cursor
@@ -287,6 +317,54 @@ describe("convex watcher", () => {
     await runOnce(t);
     expect(second.publicationCalls).toHaveLength(0);
     expect((await t.query(api.watch.status)).publications).toHaveLength(1);
+  });
+
+  it("backfills non-DV evidence into a legacy batch inside its original row window", async () => {
+    const t = convexTest(schema, modules);
+    const portal = mockPortal({
+      contracts: { rows: "189643", updatedAt: 1_797_844_647 },
+      payments: { rows: "498368", updatedAt: 1_797_845_496 },
+    });
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+
+    const current = (await t.query(api.watch.status)).publications[0];
+    const legacy: any = { ...current, untilUpdatedAt: current.untilUpdatedAt + 1000 };
+    delete legacy.nonDvRows;
+    delete legacy.nonDvDollars;
+    delete legacy.nonDvSampleRows;
+    await t.run(async (ctx) => {
+      await ctx.db.insert("publicationBatches", legacy);
+    });
+
+    const beforeCalls = portal.publicationCalls.length;
+    expect(await t.action(internal.watch.enrichPublicationBatch, {
+      untilUpdatedAt: legacy.untilUpdatedAt,
+    })).toBe("enriched");
+    const addedCalls = portal.publicationCalls.slice(beforeCalls).map((url) => new URL(url));
+    expect(addedCalls).toHaveLength(2);
+    for (const url of addedCalls) {
+      expect(url.searchParams.get("$where")).toContain(":updated_at <=");
+    }
+
+    const stored = await t.query(internal.watch.publicationBatchAt, {
+      untilUpdatedAt: legacy.untilUpdatedAt,
+    });
+    expect(stored).toMatchObject({
+      nonDvRows: 1,
+      nonDvDollars: 31047.6,
+    });
+    expect(stored?.nonDvSampleRows?.[0]).toMatchObject({
+      rowId: "row-two",
+      contractNumber: "12345",
+      vendor: "EXAMPLE CONTRACTOR",
+    });
+    expect(await t.action(internal.watch.enrichPublicationBatch, {
+      untilUpdatedAt: legacy.untilUpdatedAt,
+    })).toBe("current");
+    expect(await t.action(internal.watch.enrichPublicationBatch, {
+      untilUpdatedAt: 123,
+    })).toBe("missing");
   });
 
   it("advances the publication cursor across a later republication", async () => {
@@ -364,6 +442,9 @@ describe("convex watcher", () => {
         createdDollars: null,
         dvRows: "0",
         dvDollars: null,
+        nonDvRows: "0",
+        nonDvDollars: null,
+        nonDvSampleRows: [],
         portalRows: "498100",
         portalDollars: "122416000000",
         maxUpdatedAt: null,
@@ -390,18 +471,21 @@ describe("convex watcher", () => {
   });
 
   it("fails without advancing the watermark when the publication diff cannot be read", async () => {
+    process.env.SENTRY_DSN = VALID_DSN;
     const t = convexTest(schema, modules);
     const reading = {
       contracts: { rows: "189643", updatedAt: 1_797_844_647 },
       payments: { rows: "498368", updatedAt: 1_797_845_496 },
     };
-    mockPortal({ ...reading, publication: { fail: true } });
+    const failing = mockPortal({ ...reading, publication: { fail: true } });
     await t.mutation(internal.watch.tick);
     await runOnce(t);
     let s = await t.query(api.watch.status);
     expect(s.check?.state).toBe("failed");
     expect(s.history).toHaveLength(0);
     expect(s.publications).toHaveLength(0);
+    expect(failing.sentryCalls).toHaveLength(1);
+    expect(failing.sentryCalls[0].body).toContain("diff-read");
 
     pastCooldown();
     mockPortal(reading);
@@ -411,6 +495,25 @@ describe("convex watcher", () => {
     expect(s.check?.state).toBe("ok");
     expect(s.publications).toHaveLength(1);
     expect(s.publications[0].rows).toBe(238);
+  });
+
+  it("classifies publication invariants and mid-read inconsistency separately for Sentry", async () => {
+    process.env.SENTRY_DSN = VALID_DSN;
+    const reading = {
+      contracts: { rows: "189643", updatedAt: 1_797_844_647 },
+      payments: { rows: "498368", updatedAt: 1_797_845_496 },
+    };
+    const expectKind = async (publication: PublicationMock, kind: string) => {
+      const t = convexTest(schema, modules);
+      const portal = mockPortal({ ...reading, publication });
+      await t.mutation(internal.watch.tick);
+      await runOnce(t);
+      expect((await t.query(api.watch.status)).check?.state).toBe("failed");
+      expect(portal.sentryCalls).toHaveLength(1);
+      expect(portal.sentryCalls[0].body).toContain(kind);
+    };
+    await expectKind({ updatedRows: "not-a-count" }, "diff-invariant");
+    await expectKind({ portalRows: "498369" }, "diff-inconsistent");
   });
 
   it("throttles duplicate requests atomically within 5 minutes", async () => {
@@ -500,6 +603,8 @@ describe("convex watcher", () => {
     expect(call.url).toContain("o42.ingest.us.sentry.io/api/987/envelope/");
     expect(call.url).toContain("sentry_key=0123456789abcdef0123456789abcdef");
     expect(call.body).toContain("Chicago source check failed");
+    expect(call.body).toContain("metadata-read");
+    expect(call.body).toContain("janus-source-watch");
     expect(call.body).not.toContain("cityofchicago");
     expect(call.body).not.toContain("SENTRY_DSN");
 
@@ -627,6 +732,13 @@ describe("browser shared-feed rendering (stubbed ConvexClient)", () => {
     newDollars: 42995399.69,
     dvRows: 237,
     dvDollars: 42964352.09,
+    nonDvRows: 1,
+    nonDvDollars: 31047.6,
+    nonDvSampleRows: [{
+      rowId: "row-two", createdAt: 1_797_845_496_595, updatedAt: 1_797_845_496_595,
+      amount: 31047.6, voucherNumber: "PV2", checkDate: "12/15/2026",
+      department: "FINANCE", contractNumber: "12345", vendor: "EXAMPLE CONTRACTOR",
+    }],
     portalRowsBefore: 498131,
     portalRowsAfter: 498368,
     portalDollarsBefore: 122416256521.6,
@@ -667,7 +779,7 @@ describe("browser shared-feed rendering (stubbed ConvexClient)", () => {
       "source-watch", "watch-check", "watch-status", "watch-built",
       "watch-src-contracts", "watch-src-payments", "watch-shared",
       "watch-shared-state", "watch-last-good", "watch-history", "watch-history-list",
-      "publication-diff", "pubdiff-list",
+      "publication-diff", "pubdiff-list", "judge-live-proof",
     ];
     const els: Record<string, any> = {};
     for (const id of ids) els[id] = makeEl(id);
@@ -690,6 +802,19 @@ describe("browser shared-feed rendering (stubbed ConvexClient)", () => {
       const url = String(input);
       const ok = (body: any) => ({ ok: true, json: async () => body }) as Response;
       if (url === "data/stats.json") return ok({ meta });
+      if (url === "data/publication-replacements.json") {
+        return ok({
+          rows: {
+            "row-two": {
+              replacementCandidate: true,
+              snapshotVoucherRows: 1,
+              snapshotExactTupleRows: 1,
+              snapshotLine: 496238,
+              liveVoucherRows: 1,
+            },
+          },
+        });
+      }
       if (url.includes("resource/rsxa-ify5")) return ok([{ rows: "189643" }]);
       if (url.includes("api/views/rsxa-ify5")) return ok({ id: "rsxa-ify5", rowsUpdatedAt: 1_760_000_000 });
       if (url.includes("resource/s4vu-giwb")) return ok([{ rows: "498131" }]);
@@ -748,9 +873,22 @@ describe("browser shared-feed rendering (stubbed ConvexClient)", () => {
     expect(pubHtml).toContain("238 payment rows created or revised");
     expect(pubHtml).toContain("Net ledger movement");
     expect(pubHtml).toContain("+$42,964,352.09");
-    expect(pubHtml).toContain("Gross publication activity and net movement differ");
+    expect(pubHtml).toContain("Accounting bridge:");
+    expect(pubHtml).toContain("+1 row / +$31,047.60");
+    expect(pubHtml).toContain("exactly one removed row");
+    expect(pubHtml).toContain("does not expose a deletion event or the old row ID");
+    expect(pubHtml).toContain("Visible non-DV row:");
+    expect(pubHtml).toContain("EXAMPLE CONTRACTOR");
+    expect(pubHtml).toContain("replacement candidate");
+    expect(pubHtml).toContain("snapshot line 496,238");
+    expect(pubHtml).toContain("not a proven deletion pairing");
+    expect(pubHtml).toContain("Query the 1 non-DV row at the source");
+    expect(pubHtml).toContain("contract_number+%21%3D");
     expect(pubHtml).toContain("row-one");
     expect(pubHtml).toContain("RICHARDS, KEVIN W");
+    expect(els["judge-live-proof"].innerHTML).toContain("Latest:");
+    expect(els["judge-live-proof"].innerHTML).toContain("+237 rows/+$42.96M");
+    expect(els["judge-live-proof"].innerHTML).toContain("same-voucher replacement candidate");
 
     // Check now -> shared request accepted.
     await els["watch-check"]._handlers.click();

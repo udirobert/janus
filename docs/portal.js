@@ -26,6 +26,9 @@ const SITE = "https://data.cityofchicago.org";
 const MAX_UPDATED_AT_S = 8_640_000_000_000; // ~273k years in seconds — sanity bound
 const PUBLICATION_ROW_SAMPLE_LIMIT = 100;
 const PUBLICATION_DISPLAY_SAMPLE_LIMIT = 6;
+const PUBLICATION_NON_DV_SAMPLE_LIMIT = 6;
+export const NON_DV_CONTRACT_WHERE = "(contract_number != 'DV' OR contract_number IS NULL)";
+export const PUBLICATION_ROW_SELECT = ":id,:created_at,:updated_at,voucher_number,amount,check_date,department_name,contract_number,vendor_name";
 
 /**
  * @param {keyof typeof datasets} name
@@ -85,6 +88,22 @@ function socrataUrl(id, params) {
   return `${SITE}/resource/${id}.json?${q.toString()}`;
 }
 
+/**
+ * Build a canonical payments-resource URL for provenance links. The browser
+ * uses this only as a link target; it does not fetch the city unless a reader
+ * opens the link (or presses Check now for the separate live count read).
+ */
+export function paymentSourceUrl(params) {
+  return socrataUrl(datasets.payments, params);
+}
+
+/** Exclusive lower/upper row-updated-at window, matching a compact batch. */
+export function paymentUpdatedWhere(sinceUpdatedAt, untilRowUpdatedAt = null) {
+  let where = `:updated_at > '${isoMs(sinceUpdatedAt)}'`;
+  if (untilRowUpdatedAt != null) where += ` AND :updated_at <= '${isoMs(untilRowUpdatedAt)}'`;
+  return where;
+}
+
 async function readSocrata(id, params, signal) {
   const init = typeof window === "undefined" ? { signal } : { signal, cache: "no-store" };
   const res = await fetch(socrataUrl(id, params), init);
@@ -132,13 +151,89 @@ function optionalString(value) {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
+function parsePublicationRows(rowsBody) {
+  if (!Array.isArray(rowsBody)) throw new Error("Invalid publication rows");
+  return rowsBody.map((raw) => {
+    const rowId = raw?.[":id"];
+    const createdAt = Date.parse(raw?.[":created_at"]);
+    const updatedAt = Date.parse(raw?.[":updated_at"]);
+    if (typeof rowId !== "string" || !rowId || !Number.isFinite(createdAt) || !Number.isFinite(updatedAt)) {
+      throw new Error("Invalid publication row");
+    }
+    const out = { rowId, createdAt, updatedAt };
+    const amount = raw.amount;
+    if (validMoney(amount)) out.amount = roundMoney(Number(amount));
+    const fields = {
+      voucherNumber: "voucher_number",
+      checkDate: "check_date",
+      department: "department_name",
+      contractNumber: "contract_number",
+      vendor: "vendor_name",
+    };
+    for (const [to, from] of Object.entries(fields)) {
+      const value = optionalString(raw[from]);
+      if (value !== undefined) out[to] = value;
+    }
+    return out;
+  });
+}
+
+async function readNonDvEvidence(id, updatedWhere, signal) {
+  const [nonDvBody, nonDvRowsBody] = await Promise.all([
+    readSocrata(id, {
+      $select: "count(*) as rows,sum(amount) as dollars",
+      $where: `${updatedWhere} AND ${NON_DV_CONTRACT_WHERE}`,
+    }, signal),
+    readSocrata(id, {
+      $select: PUBLICATION_ROW_SELECT,
+      $where: `${updatedWhere} AND ${NON_DV_CONTRACT_WHERE}`,
+      $order: ":updated_at ASC",
+      $limit: String(PUBLICATION_NON_DV_SAMPLE_LIMIT),
+    }, signal),
+  ]);
+  const nonDv = readAggregate(nonDvBody);
+  return {
+    nonDvRows: nonDv.rows,
+    nonDvDollars: nonDv.dollars,
+    nonDvSampleRows: parsePublicationRows(nonDvRowsBody),
+  };
+}
+
+/**
+ * Re-read the bounded non-DV evidence for an already stored batch. This is for
+ * evidence backfills only: the upper bound is the batch's maximum row timestamp,
+ * so later republications cannot leak into the historical window.
+ */
+export async function readNonDvPublicationEvidence(args) {
+  const { sinceUpdatedAt, untilRowUpdatedAt } = args;
+  if (!Number.isFinite(sinceUpdatedAt) || sinceUpdatedAt < 0) throw new Error("Invalid publication watermark");
+  if (untilRowUpdatedAt == null) {
+    return { nonDvRows: 0, nonDvDollars: 0, nonDvSampleRows: [] };
+  }
+  if (!Number.isFinite(untilRowUpdatedAt) || untilRowUpdatedAt < sinceUpdatedAt) {
+    throw new Error("Invalid publication watermark");
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15_000);
+  try {
+    return await readNonDvEvidence(
+      datasets.payments,
+      paymentUpdatedWhere(sinceUpdatedAt, untilRowUpdatedAt),
+      controller.signal,
+    );
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
+}
+
 /**
  * Read a compact summary of payment rows created or revised since a watermark.
- * This intentionally does not mirror the dataset into Convex: four small
- * aggregate reads plus at most 100 provenance rows. The caller supplies the
- * portal row count it just observed; if the whole-dataset aggregate disagrees,
- * the read is treated as inconsistent and retried on a later check rather than
- * writing a batch whose endpoints do not line up.
+ * This intentionally does not mirror the dataset into Convex: bounded aggregate
+ * reads plus at most 100 provenance rows and six non-DV evidence rows. The
+ * caller supplies the portal row count it just observed; if the whole-dataset
+ * aggregate disagrees, the read is treated as inconsistent and retried on a
+ * later check rather than writing a batch whose endpoints do not line up.
  *
  * @param {{
  *   sinceUpdatedAt: number,
@@ -160,7 +255,8 @@ export async function readPaymentPublication(args) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
-    const [updatedBody, createdBody, dvBody, rowsBody, portalTotalBody] = await Promise.all([
+    const nonDvWhere = `${updatedWhere} AND ${NON_DV_CONTRACT_WHERE}`;
+    const [updatedBody, createdBody, dvBody, nonDvBody, rowsBody, nonDvRowsBody, portalTotalBody] = await Promise.all([
       readSocrata(id, {
         $select: `${aggregateSelect},max(:updated_at) as max_updated_at`,
         $where: updatedWhere,
@@ -174,10 +270,20 @@ export async function readPaymentPublication(args) {
         $where: `${updatedWhere} AND contract_number='DV'`,
       }, controller.signal),
       readSocrata(id, {
-        $select: ":id,:created_at,:updated_at,voucher_number,amount,check_date,department_name,contract_number,vendor_name",
+        $select: aggregateSelect,
+        $where: nonDvWhere,
+      }, controller.signal),
+      readSocrata(id, {
+        $select: PUBLICATION_ROW_SELECT,
         $where: updatedWhere,
         $order: ":updated_at ASC",
         $limit: String(PUBLICATION_ROW_SAMPLE_LIMIT),
+      }, controller.signal),
+      readSocrata(id, {
+        $select: PUBLICATION_ROW_SELECT,
+        $where: nonDvWhere,
+        $order: ":updated_at ASC",
+        $limit: String(PUBLICATION_NON_DV_SAMPLE_LIMIT),
       }, controller.signal),
       readSocrata(id, { $select: aggregateSelect }, controller.signal),
     ]);
@@ -186,35 +292,16 @@ export async function readPaymentPublication(args) {
     const maxRowUpdatedAt = readMaxRowUpdatedAt(updatedBody, updated.rows);
     const created = readAggregate(createdBody);
     const dv = readAggregate(dvBody);
+    const nonDv = readAggregate(nonDvBody);
     const portalTotal = readAggregate(portalTotalBody);
+    if (dv.rows + nonDv.rows !== updated.rows) {
+      throw new Error("Invalid publication aggregate");
+    }
     if (portalTotal.rows !== portalRowsAfter) {
       throw new Error("Portal changed during publication read");
     }
-    if (!Array.isArray(rowsBody)) throw new Error("Invalid publication rows");
-
-    const parsedRows = rowsBody.map((raw) => {
-      const rowId = raw?.[":id"];
-      const createdAt = Date.parse(raw?.[":created_at"]);
-      const updatedAt = Date.parse(raw?.[":updated_at"]);
-      if (typeof rowId !== "string" || !rowId || !Number.isFinite(createdAt) || !Number.isFinite(updatedAt)) {
-        throw new Error("Invalid publication row");
-      }
-      const out = { rowId, createdAt, updatedAt };
-      const amount = raw.amount;
-      if (validMoney(amount)) out.amount = roundMoney(Number(amount));
-      const fields = {
-        voucherNumber: "voucher_number",
-        checkDate: "check_date",
-        department: "department_name",
-        contractNumber: "contract_number",
-        vendor: "vendor_name",
-      };
-      for (const [to, from] of Object.entries(fields)) {
-        const value = optionalString(raw[from]);
-        if (value !== undefined) out[to] = value;
-      }
-      return out;
-    });
+    const parsedRows = parsePublicationRows(rowsBody);
+    const parsedNonDvRows = parsePublicationRows(nonDvRowsBody);
 
     return {
       dataset: "payments",
@@ -227,6 +314,9 @@ export async function readPaymentPublication(args) {
       newDollars: created.dollars,
       dvRows: dv.rows,
       dvDollars: dv.dollars,
+      nonDvRows: nonDv.rows,
+      nonDvDollars: nonDv.dollars,
+      nonDvSampleRows: parsedNonDvRows,
       portalRowsBefore,
       portalRowsAfter,
       portalDollarsBefore,

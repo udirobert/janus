@@ -47,11 +47,13 @@ export function parseDsn(dsn: string | undefined):
 }
 
 export type SentryLevel = "error" | "info";
+export type SentryEventContext = { failureKind?: string };
 
 /** Fire-and-forget: resolves false instead of throwing on any failure. */
 export async function reportEvent(
   message: string,
   level: SentryLevel = "error",
+  context: SentryEventContext = {},
   dsn?: string,
 ): Promise<boolean> {
   const configured = dsn ?? env.SENTRY_DSN;
@@ -66,6 +68,9 @@ export async function reportEvent(
     }
     return false;
   }
+  const failureKind = context.failureKind && /^[a-z0-9-]{1,40}$/.test(context.failureKind)
+    ? context.failureKind
+    : undefined;
   const eventId = crypto.randomUUID().replace(/-/g, "");
   const envelope = [
     JSON.stringify({ event_id: eventId, sent_at: new Date().toISOString() }),
@@ -76,6 +81,11 @@ export async function reportEvent(
       level,
       platform: "other",
       timestamp: Date.now() / 1000,
+      tags: {
+        subsystem: "janus-source-watch",
+        ...(failureKind ? { failure_kind: failureKind } : {}),
+      },
+      ...(failureKind ? { fingerprint: ["janus-source-check", failureKind] } : {}),
     }),
   ].join("\n");
   try {
