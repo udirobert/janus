@@ -280,7 +280,9 @@ async function renderMethod() {
   const m = s.methods, dp = s.date_precision;
   document.getElementById("method-body").innerHTML = `<div class="method">
     <h3>What Janus is</h3>
-    <p>Chicago publishes <strong>contracts</strong> and <strong>payments</strong> as two separate datasets. Nobody at the city joins them. Janus reads both, ties each payment to the contract number the city itself recorded — or records, just as faithfully, that there wasn't one.</p>
+    <p>Public finance often publishes <strong>contracts</strong> and <strong>payments</strong> as separate datasets. Chicago is the first Janus ledger: the city publishes both, but nobody at the city joins them. Janus reads both, ties each payment to the contract number the city itself recorded — or records, just as faithfully, that there wasn't one.</p>
+    <h3>First market, not a one-city brand</h3>
+    <p>Chicago is the first market and currently the only ledger. Janus does not claim multi-city support yet. A second ledger must earn the same evidence chain: source adapter, frozen snapshot, mechanical join artifacts, publication watcher, provenance and annotation namespace. The product boundary is broader than Chicago; the current coverage claim is not.</p>
     <h3>The join, exactly as computed</h3>
     <div class="kv"><table>
       <tr><td>Payments tied to a contract number that exists in the register</td><td class="num">${(m.contract_number_exact || 0).toLocaleString()}</td></tr>

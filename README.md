@@ -1,8 +1,8 @@
 # Janus
 
-**Every dollar Chicago pays out, tied to the contract behind it — and the 41–46% of payment dollars since 2022 that carry no contract at all.**
+**Public payments, faced with their contracts. Chicago is the first market — and the proof that the model works.**
 
-Janus joins two datasets the City of Chicago publishes separately — its **contract register** (189,643 rows) and its **payment record** (498,131 rows) — into one public evidence ledger. Contracts look forward; payments look back. Janus faces both ways at once.
+Janus is an evidence ledger for public spending. Its first ledger joins two datasets the City of Chicago publishes separately — its **contract register** (189,643 rows) and its **payment record** (498,131 rows). Contracts look forward; payments look back. Janus faces both ways at once.
 
 The headline findings, computed mechanically from the city's own fields:
 
@@ -14,6 +14,10 @@ The headline findings, computed mechanically from the city's own fields:
 **The era break is itself a finding — read it carefully.** The city documents that payment rows older than about two years are summarized into one row per vendor-contract-year, and all of 1996–2002 is rolled into "2002". Row counts are therefore not comparable across eras; dollars are. In dollars, direct vouchers are nearly absent before 2022 and 41–46% of every year since. Whether that reflects payment practice, recording practice, or how summarization treats uncontracted payments, the city's documentation does not say — and neither does Janus.
 
 > **Read this before anything else:** a direct voucher is *not* evidence of impropriety. Small one-off purchases, emergency payments, refunds and delegate-agency pass-throughs are legitimately paid without contracts. Janus shows the shape of the public record. It does not accuse anyone of anything.
+
+### First market, not the whole product
+
+Chicago is currently the only ledger, and Janus does **not** claim multi-city support yet. The expansion seam is deliberate: a new market needs its own source adapter, frozen snapshot, mechanical join artifacts, publication watcher, provenance artifact and annotation namespace. The shared watcher isolates active-market identity and source endpoints in `docs/portal.js`; the Python ingestion pipeline remains Chicago-specific until a second adapter is actually needed. That is the boundary: extensible architecture, no fake coverage claims.
 
 ## Live explorer
 

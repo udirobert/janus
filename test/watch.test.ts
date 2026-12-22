@@ -2,14 +2,14 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { convexTest } from "convex-test";
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { readPortal, datasets } from "../docs/portal.js";
+import { readPortal, datasets, activeMarket } from "../docs/portal.js";
 import { compareSource, compareReading } from "../docs/watch.js";
 import { parseDsn } from "../convex/sentry";
 
 // convex-test requires the glob to include the _generated directory.
 const modules = (import.meta as any).glob("../convex/**/*.ts");
 
-const SITE = "https://data.cityofchicago.org";
+const SITE = activeMarket.sourceHost;
 const VALID_DSN = "https://0123456789abcdef0123456789abcdef@o42.ingest.us.sentry.io/987";
 
 type PublicationMock = {

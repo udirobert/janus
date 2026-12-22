@@ -1,7 +1,9 @@
 /**
- * Janus source watch — shared reader for the two City of Chicago Socrata
- * datasets behind this ledger. Native ESM: imported by docs/watch.js in the
- * browser and by convex/watch.ts in the backend.
+ * Janus source watch — shared reader for the active market's two Socrata
+ * datasets. Chicago is the first ledger; the market object is the narrow
+ * expansion seam, not a claim that another market is already supported.
+ * Native ESM: imported by docs/watch.js in the browser and by convex/watch.ts
+ * in the backend.
  *
  * Ordinary checks stay small: one row-count request plus one dataset metadata
  * request per source. Only when the payments dataset passes the stored
@@ -9,7 +11,14 @@
  * compact aggregates plus at most 100 provenance rows, never a row mirror.
  */
 
-export const datasets = { contracts: "rsxa-ify5", payments: "s4vu-giwb" };
+export const activeMarket = Object.freeze({
+  key: "chicago",
+  name: "Chicago",
+  sourceName: "City of Chicago",
+  sourceHost: "https://data.cityofchicago.org",
+  datasets: Object.freeze({ contracts: "rsxa-ify5", payments: "s4vu-giwb" }),
+});
+export const datasets = activeMarket.datasets;
 
 /**
  * The frozen ledger this site publishes. These values mirror docs/data/stats.json;
@@ -22,7 +31,7 @@ export const ledgerSnapshot = Object.freeze({
   paymentsDollars: 122_416_256_521.6,
 });
 
-const SITE = "https://data.cityofchicago.org";
+const SITE = activeMarket.sourceHost;
 const MAX_UPDATED_AT_S = 8_640_000_000_000; // ~273k years in seconds — sanity bound
 const PUBLICATION_ROW_SAMPLE_LIMIT = 100;
 const PUBLICATION_DISPLAY_SAMPLE_LIMIT = 6;

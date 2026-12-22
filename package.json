@@ -1,7 +1,7 @@
 {
   "name": "janus",
   "version": "1.0.0",
-  "description": "Every dollar Chicago pays out, tied to the contract behind it.",
+  "description": "Public payments, faced with their contracts — Chicago first.",
   "type": "module",
   "scripts": {
     "test": "vitest run",
