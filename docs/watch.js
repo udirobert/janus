@@ -302,10 +302,51 @@ async function initWatch() {
     sharedState.textContent = `Shared feed disconnected (${reason}). The Check button now runs a direct one-off check.`;
   }
 
-  function renderShared(status) {
+  const META_FIELD_LABELS = {
+  description: "Dataset description",
+  category: "Category",
+  attribution: "Attribution",
+  tagsJson: "Tags",
+  customFieldsJson: "Custom fields",
+  columnsJson: "Column definitions",
+};
+
+function renderMetadataChanges(changes, connected) {
+  const root = document.getElementById("metadata-watch");
+  const list = document.getElementById("metawatch-list");
+  if (!root || !list) return;
+  if (!connected) return;
+  root.classList.remove("hidden");
+  if (!changes.length) {
+    list.innerHTML = `<p class="explain">No documentation readings yet. The first shared check records a baseline for each dataset; edits after that appear here as exact before/after diffs.</p>`;
+    return;
+  }
+  const datasetLabel = (d) => (d === "contracts" ? "Contracts register" : "Payments record");
+  const diffBlock = (label, value) =>
+    `<div class="metadiff-side"><span class="metadiff-tag">${label}</span><pre class="metadiff-text">${esc(value ?? "— absent —")}</pre></div>`;
+  list.innerHTML = changes.map((c) => {
+    if (c.baseline) {
+      return `<article class="metachange">
+        <header><strong>${esc(datasetLabel(c.dataset))} — documentation baseline recorded</strong><span>${esc(fmtTime(c.observedAt))}</span></header>
+        <p class="explain">First reading stored. Nothing is claimed to have changed; edits after this point appear as before/after diffs.</p>
+      </article>`;
+    }
+    const rows = (c.diffs || []).map((d) => `<details class="metadiff">
+      <summary>${esc(META_FIELD_LABELS[d.field] || d.field)} changed</summary>
+      <div class="metadiff-grid">${diffBlock("before", d.before)}${diffBlock("after", d.after)}</div>
+    </details>`).join("");
+    return `<article class="metachange">
+      <header><strong>${esc(datasetLabel(c.dataset))} — documentation changed</strong><span>${esc(fmtTime(c.observedAt))}</span></header>
+      ${rows}
+    </article>`;
+  }).join("");
+}
+
+function renderShared(status) {
     if (!client) return; // late callback after disconnect — ignore
-    const { check, history, publications } = status || { check: null, history: [], publications: [] };
+    const { check, history, publications, metadataChanges } = status || { check: null, history: [], publications: [], metadataChanges: [] };
     renderPublications(publications || []);
+    renderMetadataChanges(metadataChanges || [], true);
     updateJudgeLiveProof(publications || []);
     if (check?.state === "checking") {
       sharedState.textContent = `A shared check is running (started ${fmtTime(check.startedAt)}).`;

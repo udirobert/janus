@@ -69,7 +69,50 @@ const publicationEvidence = v.object({
   nonDvSampleRows: v.array(publicationSampleRow),
 });
 
-type Reading = { rows: number; updatedAt: number };
+const METADATA_FIELDS = [
+  "description",
+  "category",
+  "attribution",
+  "tagsJson",
+  "customFieldsJson",
+  "columnsJson",
+] as const;
+
+const metadataEntry = v.object({
+  dataset: v.union(v.literal("contracts"), v.literal("payments")),
+  description: v.string(),
+  category: v.string(),
+  attribution: v.string(),
+  tagsJson: v.string(),
+  customFieldsJson: v.string(),
+  columnsJson: v.string(),
+});
+
+const metadataDiff = v.object({
+  field: v.string(),
+  before: v.union(v.null(), v.string()),
+  after: v.union(v.null(), v.string()),
+});
+
+const metadataChangeView = v.object({
+  dataset: v.union(v.literal("contracts"), v.literal("payments")),
+  observedAt: v.number(),
+  baseline: v.boolean(),
+  diffs: v.array(metadataDiff),
+});
+
+type Reading = {
+  rows: number;
+  updatedAt: number;
+  metadata?: {
+    description: string;
+    category: string;
+    attribution: string;
+    tagsJson: string;
+    customFieldsJson: string;
+    columnsJson: string;
+  };
+};
 type Pair = { contracts: Reading; payments: Reading };
 type PublicationSampleRow = {
   rowId: string;
@@ -243,6 +286,7 @@ export const status = query({
       }),
     ),
     publications: v.array(publicationView),
+    metadataChanges: v.array(metadataChangeView),
   }),
   handler: async (ctx) => {
     const check = await ctx.db
@@ -259,6 +303,25 @@ export const status = query({
       .withIndex("by_dataset_until", (q) => q.eq("dataset", "payments"))
       .order("desc")
       .take(5);
+    const metadataPerDataset = await Promise.all(
+      (["contracts", "payments"] as const).map((dataset) =>
+        ctx.db
+          .query("metadataSnapshots")
+          .withIndex("by_dataset_observed", (q) => q.eq("dataset", dataset))
+          .order("desc")
+          .take(4),
+      ),
+    );
+    const metadataChanges = metadataPerDataset
+      .flat()
+      .sort((a, b) => b.observedAt - a.observedAt)
+      .slice(0, 8)
+      .map(({ dataset, observedAt, baseline, diffs }) => ({
+        dataset,
+        observedAt,
+        baseline,
+        diffs,
+      }));
     return {
       check: check
         ? { startedAt: check.startedAt, state: check.state, finishedAt: check.finishedAt }
@@ -269,6 +332,7 @@ export const status = query({
         payments,
       })),
       publications: publications.map(({ _id, _creationTime, ...batch }) => batch),
+      metadataChanges,
     };
   },
 });
@@ -415,10 +479,24 @@ export const poll = internalAction({
         }
       }
     }
+    // Documentation fields travel in their own argument; the observation
+    // reading itself stays the lean row-count/update-time pair.
+    const metadata = result
+      ? (["contracts", "payments"] as const)
+          .filter((name) => result[name].metadata)
+          .map((name) => ({ dataset: name, ...result[name].metadata! }))
+      : undefined;
+    const leanResult = result
+      ? {
+          contracts: { rows: result.contracts.rows, updatedAt: result.contracts.updatedAt },
+          payments: { rows: result.payments.rows, updatedAt: result.payments.updatedAt },
+        }
+      : null;
     const outcome = await ctx.runMutation(internal.watch.finish, {
       startedAt,
-      result,
+      result: leanResult,
       publication: result ? publication : null,
+      metadata,
     });
     // Best-effort and isolated from status: close the cron monitor execution,
     // then send one event on failure or one when a later check recovers. Quiet
@@ -452,6 +530,7 @@ export const finish = internalMutation({
     startedAt: v.number(),
     result: v.union(readingPair, v.null()),
     publication: v.optional(v.union(publicationReading, v.null())),
+    metadata: v.optional(v.array(metadataEntry)),
   },
   returns: v.union(
     v.literal("stale"),
@@ -459,7 +538,7 @@ export const finish = internalMutation({
     v.literal("ok"),
     v.literal("recovered"),
   ),
-  handler: async (ctx, { startedAt, result, publication }) => {
+  handler: async (ctx, { startedAt, result, publication, metadata }) => {
     const check = await ctx.db
       .query("checks")
       .withIndex("by_key", (q) => q.eq("key", "portal"))
@@ -490,6 +569,39 @@ export const finish = internalMutation({
             ...publication,
             observedAt: finishedAt,
           });
+        }
+      }
+      if (metadata) {
+        for (const entry of metadata) {
+          const [latestSnapshot] = await ctx.db
+            .query("metadataSnapshots")
+            .withIndex("by_dataset_observed", (q) => q.eq("dataset", entry.dataset))
+            .order("desc")
+            .take(1);
+          if (!latestSnapshot) {
+            // First observation per dataset is the baseline: no before side
+            // exists, so nothing is claimed to have changed.
+            await ctx.db.insert("metadataSnapshots", {
+              ...entry,
+              observedAt: finishedAt,
+              baseline: true,
+              diffs: [],
+            });
+          } else {
+            const diffs = METADATA_FIELDS.filter((field) => latestSnapshot[field] !== entry[field]).map(
+              (field) => ({ field, before: latestSnapshot[field] ?? null, after: entry[field] ?? null }),
+            );
+            // Identical documentation stores nothing — the watch is evidence
+            // of change, not a log of polling.
+            if (diffs.length) {
+              await ctx.db.insert("metadataSnapshots", {
+                ...entry,
+                observedAt: finishedAt,
+                baseline: false,
+                diffs,
+              });
+            }
+          }
         }
       }
       const latest = await latestObservation(ctx);

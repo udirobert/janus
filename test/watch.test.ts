@@ -31,8 +31,8 @@ type PublicationMock = {
 
 /** Fetch mock over the two Socrata endpoints (+ optional Sentry spy). */
 function mockPortal(opts: {
-  contracts?: { rows: string; updatedAt: number } | { fail: true } | { badRows?: string; badId?: boolean };
-  payments?: { rows: string; updatedAt: number } | { fail: true } | { badRows?: string; badId?: boolean };
+  contracts?: { rows: string; updatedAt: number; view?: any } | { fail: true } | { badRows?: string; badId?: boolean };
+  payments?: { rows: string; updatedAt: number; view?: any } | { fail: true } | { badRows?: string; badId?: boolean };
   publication?: PublicationMock;
   sentryFail?: boolean;
 }) {
@@ -53,7 +53,7 @@ function mockPortal(opts: {
       }
       if (url === `${SITE}/api/views/${id}.json`) {
         if (spec?.fail) throw new Error("network down");
-        return ok({ id: spec?.badId ? "xxxx-0000" : id, rowsUpdatedAt: spec?.updatedAt ?? 1_700_000_000 });
+        return ok({ id: spec?.badId ? "xxxx-0000" : id, rowsUpdatedAt: spec?.updatedAt ?? 1_700_000_000, ...(spec?.view ?? {}) });
       }
     }
     if (url.startsWith(`${SITE}/resource/${datasets.payments}.json?`)) {
@@ -152,8 +152,17 @@ describe("readPortal", () => {
   it("returns both sources' row counts and update times", async () => {
     mockPortal(base);
     const r = await readPortal();
-    expect(r.contracts).toEqual({ rows: 189643, updatedAt: 1_760_000_000_000 });
-    expect(r.payments).toEqual({ rows: 498131, updatedAt: 1_760_000_100_000 });
+    expect(r.contracts).toMatchObject({ rows: 189643, updatedAt: 1_760_000_000_000 });
+    expect(r.payments).toMatchObject({ rows: 498131, updatedAt: 1_760_000_100_000 });
+    // The mock view carries no documentation fields; extraction degrades to empties.
+    expect(r.payments.metadata).toEqual({
+      description: "",
+      category: "",
+      attribution: "",
+      tagsJson: "[]",
+      customFieldsJson: "{}",
+      columnsJson: "[]",
+    });
   });
 
   it("rejects malformed row counts", async () => {
@@ -269,7 +278,7 @@ describe("convex watcher", () => {
 
   it("starts empty, then serves sanitized status", async () => {
     const t = convexTest(schema, modules);
-    expect(await t.query(api.watch.status)).toEqual({ check: null, history: [], publications: [] });
+    expect(await t.query(api.watch.status)).toEqual({ check: null, history: [], publications: [], metadataChanges: [] });
     mockPortal(base);
     expect(await t.mutation(api.watch.requestCheck)).toBe(true);
     await runOnce(t);
@@ -846,6 +855,97 @@ describe("convex watcher", () => {
     expect(s.history).toHaveLength(1);
     expect(s.history[0].contracts.rows).toBe(189643);
   });
+
+  it("records documentation baselines once, then only exact before/after diffs", async () => {
+    const t = convexTest(schema, modules);
+    const documented = {
+      contracts: { rows: "189643", updatedAt: 1_760_000_000, view: { description: "contracts v1", category: "City Administration" } },
+      payments: { rows: "498131", updatedAt: 1_760_000_100, view: { description: "payments v1", tags: ["payments", "finance"] } },
+    };
+    mockPortal(documented);
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+
+    let s = await t.query(api.watch.status);
+    expect(s.metadataChanges).toHaveLength(2);
+    for (const c of s.metadataChanges) {
+      expect(c.baseline).toBe(true);
+      expect(c.diffs).toEqual([]);
+    }
+    expect(s.metadataChanges.map((c) => c.dataset).sort()).toEqual(["contracts", "payments"]);
+
+    // Identical documentation stores nothing — the watch is evidence of change.
+    pastCooldown();
+    mockPortal(documented);
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+    expect((await t.query(api.watch.status)).metadataChanges).toHaveLength(2);
+
+    // A methodology-text edit lands as an exact before/after diff on payments only.
+    pastCooldown();
+    mockPortal({
+      ...documented,
+      payments: { rows: "498131", updatedAt: 1_760_000_100, view: { description: "payments v2", tags: ["payments", "finance"] } },
+    });
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+    s = await t.query(api.watch.status);
+    expect(s.metadataChanges).toHaveLength(3);
+    const change = s.metadataChanges[0];
+    expect(change.dataset).toBe("payments");
+    expect(change.baseline).toBe(false);
+    expect(change.diffs).toEqual([{ field: "description", before: "payments v1", after: "payments v2" }]);
+    // contracts is untouched.
+    expect(s.metadataChanges.filter((c) => c.dataset === "contracts")).toHaveLength(1);
+  });
+
+  it("diffs column definitions and custom fields independently of the description", async () => {
+    const t = convexTest(schema, modules);
+    const columnsV1 = [
+      { fieldName: "amount", name: "Amount", dataTypeName: "number", description: "the payment" },
+      { fieldName: ":id", name: "system", dataTypeName: "meta" },
+    ];
+    const viewV1 = { description: "same", columns: columnsV1, metadata: { custom_fields: { Metadata: { Frequency: "daily" } } } };
+    mockPortal({
+      contracts: { rows: "189643", updatedAt: 1_760_000_000 },
+      payments: { rows: "498131", updatedAt: 1_760_000_100, view: viewV1 },
+    });
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+    expect((await t.query(api.watch.status)).metadataChanges).toHaveLength(2);
+
+    pastCooldown();
+    // System columns are excluded; changing one must not register. But a real
+    // column description edit and a custom-field edit each diff separately.
+    const columnsV2 = [
+      { fieldName: "amount", name: "Amount", dataTypeName: "number", description: "the disbursement" },
+      { fieldName: ":id", name: "system-renamed", dataTypeName: "meta" },
+    ];
+    mockPortal({
+      contracts: { rows: "189643", updatedAt: 1_760_000_000 },
+      payments: {
+        rows: "498131",
+        updatedAt: 1_760_000_100,
+        view: { ...viewV1, columns: columnsV2, metadata: { custom_fields: { Metadata: { Frequency: "weekly" } } } },
+      },
+    });
+    await t.mutation(internal.watch.tick);
+    await runOnce(t);
+    const s = await t.query(api.watch.status);
+    expect(s.metadataChanges).toHaveLength(3);
+    const change = s.metadataChanges.find((c) => !c.baseline);
+    expect(change?.dataset).toBe("payments");
+    const fields = change?.diffs.map((d) => d.field).sort();
+    expect(fields).toEqual(["columnsJson", "customFieldsJson"]);
+    const colDiff = change?.diffs.find((d) => d.field === "columnsJson");
+    expect(colDiff?.before).toContain("the payment");
+    expect(colDiff?.after).toContain("the disbursement");
+    expect(colDiff?.before).not.toContain("system");
+    const cfDiff = change?.diffs.find((d) => d.field === "customFieldsJson");
+    expect(cfDiff?.before).toContain("daily");
+    expect(cfDiff?.after).toContain("weekly");
+  });
+
 });
 
 describe("browser shared-feed rendering (stubbed ConvexClient)", () => {

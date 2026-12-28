@@ -39,10 +39,55 @@ const PUBLICATION_NON_DV_SAMPLE_LIMIT = 6;
 export const NON_DV_CONTRACT_WHERE = "(contract_number != 'DV' OR contract_number IS NULL)";
 export const PUBLICATION_ROW_SELECT = ":id,:created_at,:updated_at,voucher_number,amount,check_date,department_name,contract_number,vendor_name";
 
+/** Key-sorted deterministic JSON, so identical content compares byte-equal. */
+function canonicalJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort()
+      .map((k) => JSON.stringify(k) + ":" + canonicalJson(value[k]))
+      .join(",") + "}";
+  }
+  const out = JSON.stringify(value);
+  return out === undefined ? "null" : out;
+}
+
+/**
+ * Extract the documentation fields of a Socrata dataset view that matter for
+ * interpreting the ledger — description (where the methodology text lives),
+ * column definitions, tags and publisher custom fields — as canonical strings
+ * suitable for exact before/after diffing. Volatile operational fields such as
+ * rowsUpdatedAt are deliberately excluded: they are covered by the row-count
+ * watch, not documentation. Missing fields degrade to empty values rather
+ * than failing, because absence of documentation is itself the recorded fact.
+ */
+export function extractViewMetadata(view) {
+  const columns = (Array.isArray(view?.columns) ? view.columns : [])
+    .filter((c) => c && typeof c.fieldName === "string" && c.fieldName && !c.fieldName.startsWith(":"))
+    .map((c) => ({
+      fieldName: c.fieldName,
+      name: typeof c.name === "string" ? c.name : "",
+      dataTypeName: typeof c.dataTypeName === "string" ? c.dataTypeName : "",
+      description: typeof c.description === "string" ? c.description : "",
+    }))
+    .sort((a, b) => (a.fieldName < b.fieldName ? -1 : a.fieldName > b.fieldName ? 1 : 0));
+  const tags = (Array.isArray(view?.tags) ? view.tags.filter((t) => typeof t === "string") : []).slice().sort();
+  const customFields = view?.metadata?.custom_fields && typeof view.metadata.custom_fields === "object"
+    ? view.metadata.custom_fields
+    : {};
+  return {
+    description: typeof view?.description === "string" ? view.description : "",
+    category: typeof view?.category === "string" ? view.category : "",
+    attribution: typeof view?.attribution === "string" ? view.attribution : "",
+    tagsJson: canonicalJson(tags),
+    customFieldsJson: canonicalJson(customFields),
+    columnsJson: canonicalJson(columns),
+  };
+}
+
 /**
  * @param {keyof typeof datasets} name
  * @param {AbortSignal} [signal]
- * @returns {Promise<{rows: number, updatedAt: number}>} updatedAt in epoch ms
+ * @returns {Promise<{rows: number, updatedAt: number, metadata: ReturnType<typeof extractViewMetadata>}>} updatedAt in epoch ms
  */
 export async function readSource(name, signal) {
   const id = datasets[name];
@@ -67,12 +112,12 @@ export async function readSource(name, signal) {
   ) {
     throw new Error("Invalid source");
   }
-  return { rows: Number(rows), updatedAt: view.rowsUpdatedAt * 1000 };
+  return { rows: Number(rows), updatedAt: view.rowsUpdatedAt * 1000, metadata: extractViewMetadata(view) };
 }
 
 /**
  * Read both sources once, bounded to 12s total.
- * @returns {Promise<{contracts: {rows:number,updatedAt:number}, payments: {rows:number,updatedAt:number}}>}
+ * @returns {Promise<{contracts: {rows:number,updatedAt:number,metadata:any}, payments: {rows:number,updatedAt:number,metadata:any}}>}
  */
 export async function readPortal() {
   const controller = new AbortController();

@@ -114,6 +114,14 @@
           <ol id="watch-history-list" reversed></ol>
         </details>
       </div>
+      <div id="metadata-watch" class="metawatch hidden" aria-labelledby="metawatch-title">
+        <div class="pubdiff-head">
+          <h3 id="metawatch-title">Documentation watch</h3>
+          <span class="pubdiff-live">reactive watch</span>
+        </div>
+        <p class="explain">The shared watcher also diffs each dataset's own documentation on every check — the description where the methodology text lives, column definitions, tags and publisher custom fields. Volatile operational fields are excluded; identical documentation stores nothing. The first reading is a baseline, not a change.</p>
+        <div id="metawatch-list" aria-live="polite"></div>
+      </div>
     </section>
 
     <div class="statgrid" id="statgrid"></div>

@@ -62,6 +62,31 @@ export default defineSchema({
     rowIdsTruncated: v.boolean(),
   }).index("by_dataset_until", ["dataset", "untilUpdatedAt"]),
 
+  // Source documentation watch: one snapshot per dataset per *change* in the
+  // publisher's own documentation fields (description/methodology text, column
+  // definitions, tags, custom fields). The first snapshot per dataset is the
+  // baseline — later rows carry exact before/after diffs. Append-only evidence;
+  // volatile operational fields are excluded because the row-count watch owns
+  // those.
+  metadataSnapshots: defineTable({
+    dataset: v.union(v.literal("contracts"), v.literal("payments")),
+    observedAt: v.number(),
+    baseline: v.boolean(),
+    description: v.string(),
+    category: v.string(),
+    attribution: v.string(),
+    tagsJson: v.string(),
+    customFieldsJson: v.string(),
+    columnsJson: v.string(),
+    diffs: v.array(
+      v.object({
+        field: v.string(),
+        before: v.union(v.null(), v.string()),
+        after: v.union(v.null(), v.string()),
+      }),
+    ),
+  }).index("by_dataset_observed", ["dataset", "observedAt"]),
+
   // Reader annotations — moderated context/correction notes beside ledger entries.
   annotations: defineTable({
     targetType: v.union(v.literal("vendor"), v.literal("contract")),
