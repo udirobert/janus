@@ -93,14 +93,17 @@ function publicationRowsUrl(b, extraWhere = "") {
 }
 
 function publicationRowsTable(rows) {
-  const body = rows.map((r) => `<tr>
-    <td>${esc(r.vendor || "—")}</td>
+  const body = rows.map((r) => {
+    const candidate = publicationReplacementEvidence[r.rowId]?.replacementCandidate;
+    return `<tr>
+    <td>${esc(r.vendor || "—")}${candidate ? ` <span class="replacement-note">Replacement candidate — this voucher and every visible field match the frozen snapshot exactly once; see the <a href="data/publication-replacements.json" target="_blank" rel="noopener">method artifact</a>.</span>` : ""}</td>
     <td class="num">${r.amount == null ? "—" : esc(fmtMoneyExact(r.amount))}</td>
     <td>${r.contractNumber === "DV" ? "<strong>DV</strong>" : esc(r.contractNumber || "—")}</td>
     <td>${esc(r.checkDate || "—")}</td>
     <td>${esc(r.department || "—")}</td>
     <td><a href="${esc(sourceRowUrl(r.rowId))}" target="_blank" rel="noopener"><code>${esc(r.rowId)}</code></a></td>
-  </tr>`).join("");
+  </tr>`;
+  }).join("");
   return `<div class="pubtable-wrap"><table class="mini pubtable"><thead><tr><th>Vendor</th><th class="num">Amount</th><th>Contract</th><th>Date</th><th>Department</th><th>Source row</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
